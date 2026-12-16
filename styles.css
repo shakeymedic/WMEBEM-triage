@@ -439,3 +439,27 @@ footer a { color: var(--primary); }
 [data-theme="dark"] .combobox-option.active, [data-theme="dark"] .combobox-option:hover, [data-theme="dark"] .pain-btn.active,
 [data-theme="dark"] .cfs-row.active .cfs-num, [data-theme="dark"] .suggestion-item:hover, [data-theme="dark"] .status-btn.active,
 [data-theme="dark"] body.quick-mode #btn-quick-mode, [data-theme="dark"] .toast:not(.toast-error) { color: #0b1220; }
+
+/* v21.11 clocks strip, questions still to ask, nursing actions */
+.clocks-strip { border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 6px 8px; background: var(--surface-2); }
+.clocks-title { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--secondary); margin-bottom: 4px; }
+.clocks-strip ul { list-style: none; margin: 0; padding: 0; }
+.clocks-strip .clock { border-left: 4px solid var(--primary); padding: 4px 6px; margin-top: 4px; background: var(--bg-card); border-radius: 3px; font-size: 0.8rem; }
+.clocks-strip .clock-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 8px; }
+.clocks-strip .clock-time { font-weight: 700; }
+.clocks-strip .clock small { display: block; color: var(--secondary); font-size: 0.7rem; }
+.clocks-strip .clock-btns { display: flex; gap: 6px; margin-top: 3px; }
+.clocks-strip .clock-soon { border-left-color: var(--orange); }
+.clocks-strip .clock-over { border-left-color: var(--red); }
+.clocks-strip .clock-over .clock-time { color: var(--red); }
+.clocks-strip .clock-done { border-left-color: var(--green); opacity: 0.85; }
+.ask-panel { margin-top: 8px; }
+.ask-list { list-style: none; margin: 6px 0; padding: 0; }
+.ask-list li { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; padding: 4px 0; border-top: 1px solid var(--border); font-size: 0.85rem; }
+.ask-list li:first-child { border-top: 0; }
+.ask-list .btn-tiny { flex-shrink: 0; }
+.nursing-actions { margin-top: 10px; }
+.nursing-actions h4 { margin: 0 0 4px; }
+.nursing-actions-list { margin: 0; padding-left: 18px; font-size: 0.85rem; }
+.nursing-actions-list li + li { margin-top: 4px; }
+.nursing-actions-list .protocol-source { display: block; }

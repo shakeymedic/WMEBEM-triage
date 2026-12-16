@@ -34,7 +34,7 @@ async function fresh(width = 943, opts = {}) {
         try {
             if (!sessionStorage.getItem('__init')) {
                 localStorage.clear();
-                localStorage.setItem('seenVersion', '21.10');
+                localStorage.setItem('seenVersion', '21.11');
                 if (o.shared) localStorage.setItem('sharedComputer', 'on');
                 sessionStorage.setItem('initials', o.initials ?? 'JT');
                 sessionStorage.setItem('__init', '1');
@@ -725,6 +725,56 @@ check('8-year-old 1 NG254 moderate criterion + none apply: no YELLOW floor', !(a
 await setObs(p, { rr: 20, sats: 97, hr: 110, temp: 37.0, crt: 3 });
 check('8-year-old 2 NG254 moderate criteria + none apply: YELLOW', (await badge(p)).startsWith('YELLOW'), await badge(p));
 check('NG254 moderate floor reason in the note', (await note(p)).includes('NG254 moderate to high risk sepsis (app safety floor)'));
+allErrors.push(...p.errors); await p.context().close();
+
+// v21.11: clocks strip, questions still to ask, nursing actions.
+p = await fresh();
+await p.fill('#patient-age', '70'); await seg(p, 'seg-sex', 'Female');
+await pick(p, 'Unwell Adult');
+await setObs(p, { rr: 26, sats: 93, sbp: 95, hr: 125, temp: 38.9 });
+await seg(p, 'seg-o2', 'Air'); await seg(p, 'seg-avpu', 'A');
+check('v21.11 clocks: no antibiotics clock before infection is answered', !(await p.isVisible('#clocks-strip [data-clock="abx"]')));
+await p.click('#yn-assess-infection button[data-value="yes"]');
+let abx = p.locator('#clocks-strip [data-clock="abx"]');
+check('v21.11 clocks: NG253 high risk starts a 1-hour antibiotics clock', await abx.isVisible() && /Antibiotics within 1 hour/.test(await abx.textContent()) && /(59|60) min left/.test(await abx.textContent()), await abx.textContent());
+check('v21.11 clocks: next obs clock not shown when continuous', !(await p.isVisible('#clocks-strip [data-clock="obs"]')));
+check('v21.11 note: antibiotics not yet given', (await note(p)).includes('Antibiotics: not yet given'));
+await abx.locator('button[data-action="abx-given"]').click();
+check('v21.11 clocks: antibiotics given shows Done', /Done \d\d:\d\d/.test(await abx.textContent()));
+check('v21.11 note: antibiotics given time', /Antibiotics: given \d\d:\d\d/.test(await note(p)));
+await p.click('.pain-btn[data-score="6"]');
+check('v21.11 clocks: analgesia button offered at pain 6', await p.isVisible('#clocks-strip button[data-action="analgesia-given"]'));
+await p.click('#clocks-strip button[data-action="analgesia-given"]');
+const painClock = p.locator('#clocks-strip [data-clock="pain"]');
+check('v21.11 clocks: pain re-check 30 min after analgesia', /(29|30) min left/.test(await painClock.textContent()), await painClock.textContent());
+await painClock.locator('button[data-action="pain-rechecked"]').click();
+check('v21.11 note: analgesia and re-check times', /Analgesia: given \d\d:\d\d; pain re-checked \d\d:\d\d/.test(await note(p)));
+const na = await p.textContent('#nursing-actions');
+check('v21.11 nursing actions: NEWS2 7+ continuous monitoring (RCP)', na.includes('continuous monitoring') && na.includes('Royal College of Physicians'));
+check('v21.11 nursing actions: oxygen target for sats 93 on air (BTS)', na.includes('94-98%') && na.includes('British Thoracic Society'));
+check('v21.11 nursing actions: no imaging', !/x-?ray|imaging|\bCT\b/i.test(na));
+const ask = await p.textContent('#ask-panel');
+check('v21.11 questions: Unwell Adult questions shown', ask.includes('When were they last well?'));
+check('v21.11 questions: infection prompt shown', ask.includes('travel abroad'));
+const before = await p.locator('#ask-panel .ask-list li').count();
+await p.locator('#ask-panel button[data-action="ask-done"]').first().click();
+check('v21.11 questions: "Asked" removes one', (await p.locator('#ask-panel .ask-list li').count()) === before - 1);
+check('v21.11 questions: not in the note', !(await note(p)).includes('When were they last well'));
+allErrors.push(...p.errors); await p.context().close();
+
+p = await fresh();
+await p.fill('#patient-age', '30'); await seg(p, 'seg-sex', 'Female');
+await pick(p, 'Back Pain');
+let askText = await p.textContent('#ask-panel');
+check('v21.11 questions: back pain asks about bladder and saddle numbness', askText.includes('bladder or bowel') && askText.includes('back passage'));
+check('v21.11 questions: back pain at 30 asks about pregnancy', askText.includes('Could they be pregnant'));
+await seg(p, 'seg-sex', 'Male');
+check('v21.11 questions: no pregnancy question for a male', !(await p.textContent('#ask-panel')).includes('Could they be pregnant'));
+await pick(p, 'Chest Pain');
+check('v21.11 clocks: ECG clock for chest pain', /ECG/.test(await p.textContent('#clocks-strip [data-clock="ecg"]')));
+await p.locator('#clocks-strip button[data-action="ecg-done"]').click();
+check('v21.11 clocks: ECG done in the strip matches the ECG panel', /Done/.test(await p.textContent('#clocks-strip [data-clock="ecg"]')) && /Done/.test(await p.textContent('#ecg-panel')));
+check('v21.11 settings: dictation warns about sending audio', (await p.textContent('#modal-settings')).includes('do not dictate names'));
 allErrors.push(...p.errors); await p.context().close();
 
 // Security policy: the start-up script still runs from its file, and the service worker registers under the policy.
