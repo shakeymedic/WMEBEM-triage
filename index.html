@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>EMEvidence Triage v21.10</title>
+    <title>EMEvidence Triage v21.11</title>
     <link rel="stylesheet" href="styles.css">
     <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#005EB8">
@@ -77,7 +77,7 @@
         <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="settings-heading">
             <h3 id="settings-heading">Settings for this computer</h3>
             <label class="check-row" for="set-shared"><input type="checkbox" id="set-shared"> <span>Shared / generic login computer <small class="text-muted">Recent Patients is switched off and cleared</small></span></label>
-            <label class="check-row mt-10" for="set-dictation"><input type="checkbox" id="set-dictation"> <span>Show dictation (microphone) buttons <small class="text-muted">Only if this computer has a microphone</small></span></label>
+            <label class="check-row mt-10" for="set-dictation"><input type="checkbox" id="set-dictation"> <span>Show dictation (microphone) buttons <small class="text-muted">Only if this computer has a microphone. In Chrome and Edge, dictation usually sends the audio to the browser maker (Google or Microsoft) to turn it into text: do not dictate names, dates of birth, NHS numbers or addresses.</small></span></label>
             <label class="check-row mt-10" for="set-plain-copy"><input type="checkbox" id="set-plain-copy"> <span>Copy the EPR note as plain text only <small class="text-muted">Use this if your EPR pastes the bold headings badly</small></span></label>
             <label class="check-row mt-10" for="set-dark"><input type="checkbox" id="set-dark"> <span>Dark mode</span></label>
             <button type="button" id="btn-clear-history" class="btn-secondary mt-15">Clear recent patients now</button>
@@ -88,8 +88,13 @@
 
     <div id="modal-whatsnew" class="modal hidden" aria-hidden="true">
         <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="whatsnew-heading">
-            <h3 id="whatsnew-heading">What's new in v21.10</h3>
+            <h3 id="whatsnew-heading">What's new in v21.11</h3>
             <ul class="whatsnew-list">
+                <li><strong>v21.11 - clocks, questions and nursing actions (December 2026).</strong></li>
+                <li><strong>Clocks:</strong> every deadline now sits together under the category: antibiotics within 1 hour for high risk sepsis (immediately for possible neutropenic sepsis), ECG, 4.5 hours from last known well for stroke, next obs, and a 30-minute pain re-check once you tap "Analgesia given now". Each counts down and turns red when overdue. Antibiotics and analgesia times go in the note.</li>
+                <li><strong>Questions still to ask:</strong> under the discriminators, short history questions for the chosen complaint (for example bladder and saddle numbness for back pain, staggered tablets for overdose), plus pregnancy, blood thinner and "what are they normally like?" prompts when they apply. Tap "Asked" to clear each one. They do not change the category and are not in the note.</li>
+                <li><strong>Nursing actions:</strong> in the plan, a short list from what is recorded: NEWS2 monitoring and escalation, oxygen target, hypoglycaemia, analgesia, delirium, falls and pressure area care, allergy wristband and time-critical medicines. Each line shows its source or says it is an app default.</li>
+                <li><strong>Dictation:</strong> Settings now warns that browser dictation usually sends the audio to Google or Microsoft, so do not dictate patient identifiers.</li>
                 <li><strong>v21.10 - YELLOW sepsis floors (8 November 2026).</strong></li>
                 <li><strong>Moderate sepsis results are now at least YELLOW:</strong> a child at NICE NG254 moderate to high risk (2 or more criteria, or systolic BP 91-100 at 12 to 15 years) and a baby or toddler with a NICE NG143 AMBER fever result. Before, choosing "None of these apply" could leave them GREEN or BLUE. A single NG254 criterion has no floor. These are app defaults, like the ORANGE floors in v21.8.</li>
                 <li><strong>v21.9 - national MEWS and a 4-hour obs minimum (6 November 2026).</strong></li>
@@ -162,7 +167,7 @@
             <span class="logo-text">EMEvidence</span>
             <div>
                 <h1>Triage Dashboard</h1>
-                <span class="version-tag">v21.10 · MTS · NEWS2 · Not clinically signed off</span>
+                <span class="version-tag">v21.11 · MTS · NEWS2 · Not clinically signed off</span>
             </div>
         </div>
         <div class="header-controls">
@@ -314,6 +319,7 @@
                         <p class="placeholder-text">Choose a presenting complaint to see its discriminators.</p>
                     </div>
                 </div>
+                <div id="ask-panel" class="tool-panel ask-panel quick-hide hidden" aria-live="polite"></div>
                 <div class="form-group" id="pain-section">
                     <div class="label-row">
                         <label id="pain-label">Pain score <span id="pain-readout" class="pain-readout">not assessed</span></label>
@@ -445,6 +451,7 @@
                 <h2 class="section-title">Plan &amp; placement</h2>
                 <div id="universal-checks-container" class="hidden universal-checks"></div>
                 <div id="protocol-actions"><p class="placeholder-text">Choose a complaint to see suggested investigations.</p></div>
+                <div id="nursing-actions" class="nursing-actions hidden"></div>
                 <div class="form-grid">
                     <div class="form-group" id="disposition-section">
                         <label for="sel-disposition">Placement / disposition</label>
@@ -468,6 +475,7 @@
         <aside class="decision" id="decision-panel" aria-label="Triage decision">
             <div id="priority-display" class="priority-badge priority-None" aria-live="polite">NOT YET TRIAGED</div>
             <div class="seeby" id="seeby"></div>
+            <div class="clocks-strip hidden" id="clocks-strip" aria-label="Clocks"></div>
             <div class="ews-mini hidden" id="ews-mini" aria-live="polite"></div>
             <dl class="priority-meta">
                 <div><dt>Stream</dt><dd id="stream-display">–</dd></div>
@@ -512,7 +520,7 @@
     </aside>
 
     <footer>
-        <p>v21.10 · Not clinically signed off · Follow local trust guidelines · <a href="#" id="link-whatsnew">What's new</a></p>
+        <p>v21.11 · Not clinically signed off · Follow local trust guidelines · <a href="#" id="link-whatsnew">What's new</a></p>
     </footer>
 
     <script type="module" src="app.js"></script>

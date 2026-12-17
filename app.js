@@ -1,8 +1,11 @@
 import { clinicalData } from './protocols.js';
 import * as C from './clinical.js';
-import { evaluatePlan, autoContext, SOURCES, cardiacHistoryFrom, neutropenicSepsis } from './plan-engine.js';
+import { evaluatePlan, autoContext, SOURCES as PLAN_SOURCES, cardiacHistoryFrom, neutropenicSepsis } from './plan-engine.js';
+import * as PR from './prompts.js';
 
-const VERSION = '21.10';
+const SOURCES = { ...PLAN_SOURCES, ...PR.PROMPT_SOURCES };
+
+const VERSION = '21.11';
 const AUTO_DISCRIMINATOR_TEXT = 'Abnormal vital signs';
 const HISTORY_KEY = 'triage_history_v20';
 const CURRENT_KEY = 'triage_current';
@@ -49,7 +52,9 @@ function freshState() {
             fourAT: {}, nof: {}, mh: {},
             ng143: { feverReported: false, ticks: {} },
             paeds: { recentDose: null, accompaniedBy: '', safeguarding: {}, safeguardingNone: false },
-            ipc: {}, ipcNone: false, corridor: {}, corridorCheckedAt: null
+            ipc: {}, ipcNone: false, corridor: {}, corridorCheckedAt: null,
+            // v21.11 clocks and prompts
+            sepsisHighAt: null, antibioticsAt: null, analgesiaAt: null, painRecheckAt: null, asked: {}
         },
         frailty: { cfs: null },
         screening: {},
@@ -95,7 +100,7 @@ class TriageApp {
             store.set('seenVersion', VERSION);
             this.openModal('modal-whatsnew');
         }
-        this.clock = setInterval(() => { this.renderDecision(); this.renderTimers(); }, 30000);
+        this.clock = setInterval(() => { this.renderDecision(); this.renderTimers(); this.renderClocks(); }, 15000);
     }
 
     // ------------------------------------------------------------------ preferences & settings
@@ -217,6 +222,11 @@ class TriageApp {
         const neutReason = neutropenicSepsis({ flags: { chemo: !!s.history.manualRiskFlags.chemo }, obs: o, infection: s.assess.infection, discriminator: s.complaint.discriminator, ews: { type: ews.type, score: ews.score } });
         if (neutReason) floors.push({ level: 'Orange', reason: `Possible neutropenic sepsis - ${neutReason} (NICE CG151; app safety floor)` });
 
+        // v21.11 antibiotics clock: starts the first time the app finds high risk sepsis or possible neutropenic sepsis.
+        const sepsisHigh = sepsis.status === 'assessed' && (sepsis.band || sepsis.risk) === 'High';
+        if (sepsisHigh || neutReason) { if (!s.assess.sepsisHighAt) s.assess.sepsisHighAt = new Date().toISOString(); }
+        else if (!s.assess.antibioticsAt) s.assess.sepsisHighAt = null;
+
         const priority = C.triagePriority({ discriminator: disc, noneApply: s.complaint.noneApply, floors, override: s.triage.override });
         const level = priority.final;
         const seeBy = level ? C.seeBy(s.meta.arrivalAt, level, d.targetMinutes) : null;
@@ -316,6 +326,9 @@ class TriageApp {
 
         this.derived = { frailty, isPaeds, risks, anticoagDetected, antiplateletDetected, ng232DrugDetected, ews, newsResp, newsSum, sepsis, pain, feverTL, feverRelevant, flowchart, disc, autoDisc, floors, priority, level, seeBy, stream, nextObs, nextObsAt, tools, ng232, rosier, fourAT, analgesia, gestation, gcsTotal, ipcFlag, missing };
         this.derived.plan = evaluatePlan(this.planFacts(), d.bloodProfiles);
+        this.derived.sepsisHigh = sepsisHigh;
+        this.derived.neutReason = neutReason;
+        this.computePrompts();
     }
 
     activeTools(flowchart, disc, age) {
@@ -891,6 +904,13 @@ class TriageApp {
             case 'ipc-none': this.set('assess.ipcNone', !this.state.assess.ipcNone); break;
             case 'ecg-done': this.set('assess.ecgDoneAt', new Date().toISOString()); break;
             case 'ecg-undo': this.set('assess.ecgDoneAt', null); break;
+            case 'abx-given': this.set('assess.antibioticsAt', new Date().toISOString()); break;
+            case 'abx-undo': this.set('assess.antibioticsAt', null); break;
+            case 'analgesia-given': this.state.assess.painRecheckAt = null; this.set('assess.analgesiaAt', new Date().toISOString()); break;
+            case 'pain-rechecked': this.set('assess.painRecheckAt', new Date().toISOString()); break;
+            case 'analgesia-undo': this.state.assess.painRecheckAt = null; this.set('assess.analgesiaAt', null); break;
+            case 'ask-done': this.state.assess.asked = { ...(this.state.assess.asked || {}), [el.dataset.id]: true }; this.update(); break;
+            case 'ask-reset': this.state.assess.asked = {}; this.update(); break;
             case 'corridor-checked': this.set('assess.corridorCheckedAt', new Date().toISOString()); break;
             case 'dismiss-pmh': this.state.ui.pmhPromptsDismissed = true; this.update(); break;
             case 'use-placement': {
@@ -1020,6 +1040,9 @@ class TriageApp {
         this.renderCorridor();
         this.renderDecision();
         this.renderTimers();
+        this.renderClocks();
+        this.renderQuestions();
+        this.renderNursingActions();
         this.renderNote();
     }
 
@@ -1265,6 +1288,83 @@ class TriageApp {
             if (bm) bm.textContent = C.has(s.obs.bm) ? `BM ${s.obs.bm} mmol/L${s.obs.bm < 4 ? ' - LOW: treat hypoglycaemia and reassess' : ''}` : 'Check BM first - hypoglycaemia can mimic stroke.';
         }
         if (d.fourAT) res('fourat-result', d.fourAT.text, d.fourAT.complete ? (d.fourAT.score >= 4 ? 'res-red' : (d.fourAT.score >= 1 ? 'res-amber' : 'res-green')) : 'res-grey');
+    }
+
+    // ------------------------------------------------------------------ v21.11 clocks, questions, nursing actions
+    computePrompts() {
+        const s = this.state, d = this.derived, p = s.patient, mf = s.history.manualRiskFlags;
+        const riskText = d.risks.join(' | ');
+        const f = {
+            now: Date.now(), arrivalAt: s.meta.arrivalAt, obsAt: s.meta.obsAt,
+            age: p.age, sex: p.sex, pregnant: p.pregnant, complaint: s.complaint.name, discriminator: s.complaint.discriminator, level: d.level,
+            ews: d.ews, obs: s.obs, pain: s.complaint.pain, cfs: d.isPaeds ? null : s.frailty.cfs,
+            fourATNeeded: !!d.tools.fourAT, fourATComplete: !!(d.fourAT && d.fourAT.complete), fourATScore: d.fourAT && d.fourAT.complete ? d.fourAT.score : null,
+            infection: s.assess.infection, anticoag: d.anticoagDetected, allergies: s.history.allergies,
+            parkinsons: !!(mf.parkinsons || /Parkinson/.test(riskText)), insulin: !!(mf.insulin || /Insulin/.test(riskText)),
+            nof: !!d.tools.nof, ecgTool: !!d.tools.ecg, ecgDoneAt: s.assess.ecgDoneAt,
+            strokeTool: !!d.tools.stroke, lkw: s.assess.stroke.lkw,
+            sepsisHigh: d.sepsisHigh, neutropenic: !!d.neutReason, sepsisGuideline: d.sepsis.guideline || 'NG253', sepsisHighAt: s.assess.sepsisHighAt,
+            antibioticsAt: s.assess.antibioticsAt, analgesiaAt: s.assess.analgesiaAt, painRecheckAt: s.assess.painRecheckAt,
+            nextObsAt: d.nextObsAt, nextObsNote: d.nextObs
+        };
+        d.promptFacts = f;
+        d.questions = s.complaint.name ? PR.questions(f) : [];
+        d.actions = PR.nursingActions(f);
+    }
+
+    renderClocks() {
+        const box = this.$('clocks-strip'), d = this.derived;
+        if (!box || !d.promptFacts) return;
+        const list = PR.clocks({ ...d.promptFacts, now: Date.now() });
+        const s = this.state;
+        // Analgesia: a start button once pain is 4 or more (or any pain re-check is running).
+        const offerAnalgesia = !s.assess.analgesiaAt && C.has(s.complaint.pain) && Number(s.complaint.pain) >= 4;
+        if (!list.length && !offerAnalgesia) { box.classList.add('hidden'); box.innerHTML = ''; return; }
+        box.classList.remove('hidden');
+        const chip = (c) => {
+            let state = '', text;
+            if (c.done) { state = 'clock-done'; text = `Done ${hhmm(c.doneAt)}`; }
+            else if (!c.due) text = 'Starts when recorded';
+            else {
+                const m = PR.minsLeft(c.due);
+                if (m < 0) { state = 'clock-over'; text = `OVERDUE by ${-m} min (due ${hhmm(c.due)})`; }
+                else { state = m <= 10 ? 'clock-soon' : ''; text = `${m} min left (by ${hhmm(c.due)})`; }
+                if (c.key === 'abx' && d.promptFacts.neutropenic) text = m <= 0 ? `Due now - found ${hhmm(c.start)}` : text;
+                if (c.key === 'stroke' && m < 0) { state = 'clock-over'; const h = Math.floor((Date.now() - new Date(c.start).getTime()) / 3600000), mm = Math.floor((Date.now() - new Date(c.start).getTime()) / 60000) % 60; text = `${h} h ${mm} min since last known well`; }
+            }
+            const btn = c.action && !c.done ? `<button type="button" class="btn-tiny" data-action="${c.action}">${esc(c.actionLabel)}</button>` : '';
+            const undo = c.done && c.key === 'abx' ? '<button type="button" class="btn-tiny" data-action="abx-undo">Undo</button>' : (c.done && c.key === 'ecg' ? '<button type="button" class="btn-tiny" data-action="ecg-undo">Undo</button>' : (c.key === 'pain' ? '<button type="button" class="btn-tiny" data-action="analgesia-undo">Undo</button>' : ''));
+            const src = c.source ? (c.source === 'local' ? 'App default' : (SOURCES[c.source] ? SOURCES[c.source].label.replace(/ \(.*$/, '') : '')) : '';
+            return `<li class="clock ${state}" data-clock="${c.key}"><div class="clock-head"><strong>${esc(c.label)}</strong><span class="clock-time">${esc(text)}</span></div>` +
+                `${c.note || src ? `<small>${esc([c.note, src].filter(Boolean).join(' · '))}</small>` : ''}${btn || undo ? `<div class="clock-btns">${btn}${undo}</div>` : ''}</li>`;
+        };
+        box.innerHTML = `<div class="clocks-title">Clocks</div><ul>${list.map(chip).join('')}` +
+            (offerAnalgesia ? '<li class="clock" data-clock="pain-offer"><div class="clock-head"><strong>Pain re-check after analgesia</strong><span class="clock-time">Starts when analgesia is given</span></div><div class="clock-btns"><button type="button" class="btn-tiny" data-action="analgesia-given">Analgesia given now</button></div></li>' : '') + '</ul>';
+    }
+
+    renderQuestions() {
+        const box = this.$('ask-panel'), d = this.derived, asked = this.state.assess.asked || {};
+        if (!box) return;
+        const qs = d.questions || [];
+        if (!qs.length) { box.classList.add('hidden'); box.innerHTML = ''; return; }
+        box.classList.remove('hidden');
+        const open = qs.filter(q => !asked[q.id]), done = qs.length - open.length;
+        const srcs = [...new Set(open.map(q => q.source).filter(k => k !== 'local'))];
+        box.innerHTML = `<div class="tool-head"><span class="tool-title">Questions still to ask</span><span class="tool-result">${open.length ? `${open.length} to ask` : 'All asked'}</span></div>` +
+            '<p class="tool-note">Prompts to help the history. They do not change the category and are not added to the note - record the answers in the usual boxes.</p>' +
+            (open.length ? `<ul class="ask-list">${open.map(q => `<li><span>${esc(q.text)}</span><button type="button" class="btn-tiny" data-action="ask-done" data-id="${esc(q.id)}" aria-label="Mark as asked: ${esc(q.text)}">Asked</button></li>`).join('')}</ul>` : '') +
+            (done ? `<button type="button" class="btn-tiny" data-action="ask-reset">Show the ${done} asked again</button>` : '') +
+            `<small class="protocol-source">Source: app default (our own wording)${srcs.length ? `; ${srcs.map(k => esc(SOURCES[k].label)).join('; ')}` : ''}</small>`;
+    }
+
+    renderNursingActions() {
+        const box = this.$('nursing-actions'), d = this.derived;
+        if (!box) return;
+        const list = d.actions || [];
+        if (!list.length) { box.classList.add('hidden'); box.innerHTML = ''; return; }
+        box.classList.remove('hidden');
+        box.innerHTML = '<h4>Nursing actions</h4><ul class="nursing-actions-list">' +
+            list.map(a => `<li data-action-id="${esc(a.id)}">${esc(a.text)}${this.sourceHTML([{ source: a.source }])}</li>`).join('') + '</ul>';
     }
 
     renderTimers() {
@@ -1895,6 +1995,8 @@ class TriageApp {
         if (d.ng232) lines.push(`Head injury (NICE NG232): ${ng232Nurse(d.ng232)}${d.ng232.because.length ? ` - ${d.ng232.because.join('; ')}` : ''}`);
         if (d.tools.stroke) lines.push(`Stroke: last known well ${s.assess.stroke.lkw ? new Date(s.assess.stroke.lkw).toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'short' }) : 'not recorded'}; ${d.rosier.text}`);
         if (d.tools.ecg) lines.push(`ECG: ${s.assess.ecgDoneAt ? `done ${hhmm(s.assess.ecgDoneAt)}` : 'not yet done'}`);
+        if (s.assess.sepsisHighAt && (d.sepsisHigh || d.neutReason)) lines.push(`Antibiotics: ${s.assess.antibioticsAt ? `given ${hhmm(s.assess.antibioticsAt)}` : 'not yet given'} (high risk found ${hhmm(s.assess.sepsisHighAt)})`);
+        if (s.assess.analgesiaAt) lines.push(`Analgesia: given ${hhmm(s.assess.analgesiaAt)}; pain ${s.assess.painRecheckAt ? `re-checked ${hhmm(s.assess.painRecheckAt)}` : 'not yet re-checked'}`);
         if (d.fourAT && d.fourAT.complete) lines.push(d.fourAT.text);
         if (d.tools.nof) { const n = Object.entries(s.assess.nof).filter(([, v]) => v).map(([k]) => k); lines.push(`#NOF checks done: ${n.length ? n.join(', ') : 'none recorded'}`); }
         if (d.tools.mh) {

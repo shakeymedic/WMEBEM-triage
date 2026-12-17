@@ -2,7 +2,7 @@
 // Basic offline app-shell caching for a device used at a triage desk with unreliable wifi.
 // Cache-first for the app shell, network-first fallback isn't needed since this app has no server calls.
 
-const CACHE_NAME = 'emevidence-triage-v21-10-1';
+const CACHE_NAME = 'emevidence-triage-v21-11-0';
 const ASSETS = [
     './',
     './index.html',
@@ -12,6 +12,7 @@ const ASSETS = [
     './protocols.js',
     './clinical.js',
     './plan-engine.js',
+    './prompts.js',
     './manifest.json',
     './icon-192.png',
     './icon-512.png'
