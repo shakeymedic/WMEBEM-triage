@@ -216,8 +216,8 @@
                         <div class="input-with-unit">
                             <input type="number" id="patient-age" inputmode="decimal" enterkeyhint="next" min="0" max="120" step="1" placeholder="e.g. 45">
                             <div class="segmented-control compact" id="seg-age-unit">
-                                <button data-value="Years" class="active" type="button" aria-label="Years">Yrs</button>
-                                <button data-value="Months" type="button" aria-label="Months">Mths</button>
+                                <button data-value="Years" class="active" type="button" aria-label="Yrs (years)">Yrs</button>
+                                <button data-value="Months" type="button" aria-label="Mths (months)">Mths</button>
                             </div>
                         </div>
                     </div>
@@ -315,7 +315,7 @@
                 </div>
                 <div class="form-group">
                     <label id="disc-label">Discriminators <span class="text-muted">highest priority first – choose the first that applies</span></label>
-                    <div id="discriminator-container" class="discriminator-list" role="listbox" aria-labelledby="disc-label">
+                    <div id="discriminator-container" class="discriminator-list" role="group" aria-labelledby="disc-label">
                         <p class="placeholder-text">Choose a presenting complaint to see its discriminators.</p>
                     </div>
                 </div>
