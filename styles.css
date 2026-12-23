@@ -114,7 +114,7 @@ button:active { transform: scale(0.98); }
 .btn-primary { background: var(--primary); color: #fff; padding: 7px 16px; min-height: var(--ctl-h); }
 .btn-primary:hover { background: var(--primary-hover); }
 .btn-secondary { background: var(--secondary); color: #fff; padding: 6px 12px; min-height: 32px; }
-.btn-warning { background: var(--orange); color: #fff; padding: 6px 12px; min-height: 32px; }
+.btn-warning { background: var(--orange); color: #0f172a; padding: 6px 12px; min-height: 32px; }
 .btn-ghost { background: var(--surface-2); color: var(--text-main); border: 1px solid var(--border); padding: 5px 10px; min-height: 32px; }
 .btn-ghost:hover { border-color: var(--primary); color: var(--primary); }
 .btn-ghost.active { background: var(--red); color: #fff; border-color: var(--red); }
@@ -217,10 +217,10 @@ details.tool-panel[open] > summary { margin-bottom: 6px; }
 
 .ews-display { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .ews-badge { padding: 6px 12px; border-radius: 6px; font-weight: 800; color: #fff; }
-.ews-badge.ews-none { background: var(--grey); }
+.ews-badge.ews-none { background: #56636e; }
 .ews-badge.ews-low { background: var(--green); }
 .ews-badge.ews-mid { background: var(--yellow); color: #222; }
-.ews-badge.ews-high { background: var(--orange); }
+.ews-badge.ews-high { background: var(--orange); color: #0f172a; }
 .ews-badge.ews-crit { background: var(--red); }
 .news-breakdown { display: flex; flex-wrap: wrap; gap: 4px; }
 .news-tag { background: var(--surface-2); padding: 2px 7px; border-radius: 4px; font-size: 0.74rem; border: 1px solid var(--border); color: var(--secondary); font-weight: 600; }
@@ -230,7 +230,7 @@ details.tool-panel[open] > summary { margin-bottom: 6px; }
 .ews-mini { margin-top: 6px; padding: 5px 8px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--surface-2); font-size: 0.8rem; color: var(--text-main); }
 .ews-mini.provisional { border-style: dashed; border-width: 2px; }
 .ews-mini.ews-mid { background: var(--yellow); color: #222; }
-.ews-mini.ews-high { background: var(--orange); color: #fff; }
+.ews-mini.ews-high { background: var(--orange); color: #0f172a; }
 .ews-mini.ews-crit { background: var(--red); color: #fff; }
 
 .field-warning { border-color: var(--yellow) !important; background: rgba(255, 184, 28, 0.1) !important; }
@@ -304,7 +304,7 @@ details.tool-panel[open] > summary { margin-bottom: 6px; }
 .status-btn { font-size: 0.68rem; padding: 2px 9px; border-radius: 12px; border: 1px solid var(--border); background: var(--bg-card); color: var(--text-main); font-weight: 600; opacity: 0.75; }
 .status-btn.active { opacity: 1; border-color: var(--primary); background: var(--primary); color: #fff; }
 .status-btn[data-status="Done"].active { background: var(--green); border-color: var(--green); }
-.status-btn[data-status="Requested"].active { background: var(--orange); border-color: var(--orange); }
+.status-btn[data-status="Requested"].active { background: var(--orange); border-color: var(--orange); color: #0f172a; }
 
 /* ---------- Decision panel ---------- */
 .priority-badge { text-align: center; padding: 12px 8px; font-size: 1.45rem; font-weight: 800; color: #fff; border-radius: 6px; letter-spacing: 0.5px; text-shadow: 0 1px 2px rgba(0,0,0,0.25); }
@@ -339,7 +339,7 @@ details.tool-panel[open] > summary { margin-bottom: 6px; }
 .missing-list ul { margin: 3px 0 0; padding-left: 18px; }
 .decision-actions { display: grid; grid-template-columns: 2fr 1fr; gap: 6px; }
 .btn-override-toggle { width: 100%; min-height: 30px; padding: 5px 9px; background: var(--surface-2); border: 1px solid var(--border); color: var(--secondary); justify-content: flex-start; font-size: 0.8rem; }
-.btn-override-toggle.active { background: var(--orange); color: #fff; border-color: var(--orange); border-radius: var(--radius-sm) var(--radius-sm) 0 0; }
+.btn-override-toggle.active { background: var(--orange); color: #0f172a; border-color: var(--orange); border-radius: var(--radius-sm) var(--radius-sm) 0 0; }
 .override-panel { background: rgba(237, 135, 45, 0.1); padding: 8px; border: 1px solid var(--orange); border-top: none; border-radius: 0 0 var(--radius-sm) var(--radius-sm); }
 .note-preview summary { cursor: pointer; font-weight: 700; font-size: 0.82rem; color: var(--primary); }
 .note-preview textarea { margin-top: 6px; }

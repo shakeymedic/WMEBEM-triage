@@ -1088,7 +1088,7 @@ class TriageApp {
     renderDiscriminators() {
         const d = this.derived, c = this.state.complaint, box = this.$('discriminator-container');
         if (!d.flowchart) {
-            if (this.built.discKey !== '') { box.innerHTML = '<p class="placeholder-text">Choose a presenting complaint to see its discriminators.</p>'; this.built.discKey = ''; }
+            if (this.built.discKey !== '') { box.setAttribute('role', 'group'); box.innerHTML = '<p class="placeholder-text">Choose a presenting complaint to see its discriminators.</p>'; this.built.discKey = ''; }
             return;
         }
         const autoOn = d.floors.some(f => f.reason.startsWith(AUTO_DISCRIMINATOR_TEXT));
@@ -1105,6 +1105,7 @@ class TriageApp {
             .filter(x => !(overOne && /^Hot baby/i.test(x.text) && x.text !== c.discriminator)).sort((a, b) => order[a.priority] - order[b.priority]);
         const selIndex = c.noneApply ? sorted.length : sorted.findIndex(x => x.text === c.discriminator);
         const tabTarget = selIndex >= 0 ? selIndex : 0;
+        box.setAttribute('role', 'listbox'); // only a listbox while it holds options
         box.innerHTML = sorted.map((x, i) => {
             const sel = x.text === c.discriminator;
             const auto = autoOn && x.text === AUTO_DISCRIMINATOR_TEXT && !sel;
