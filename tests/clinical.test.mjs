@@ -189,6 +189,9 @@ test('NG143 traffic light thresholds', () => {
     assert.equal(C.ng143TrafficLight({ age: 3, obs: o({ crt: 3 }) }).level, 'Amber');
     assert.equal(C.ng143TrafficLight({ age: 3, obs: o(), ticks: { grunting: true } }).level, 'Red');
     assert.equal(C.ng143TrafficLight({ age: 3, obs: { temp: 38.5 } }).level, null);
+    // NG143 1.2.8: CRT is part of the routine set, so no Green without it
+    assert.equal(C.ng143TrafficLight({ age: 3, obs: o({ crt: '' }) }).level, null);
+    assert.equal(C.ng143TrafficLight({ age: 3, obs: o({ crt: 3, hr: 120 }) }).level, 'Amber');
     // The febrile toddler from the review scenario
     assert.equal(C.ng143TrafficLight({ age: 3, obs: { hr: 160, rr: 40, temp: 39.5 } }).level, 'Amber');
 });
@@ -371,6 +374,10 @@ test('NG254 sepsis (ages 5 to 15): only with suspected infection; tables 2 and 3
     assert.equal(C.sepsisNG254({ age: 9, infection: 'yes', obs: obs({ sats: 89 }) }).band, 'High');
     assert.equal(C.sepsisNG254({ age: 9, infection: 'yes', obs: obs({ sats: 91 }) }).band, 'Low');
     assert.equal(C.sepsisNG254({ age: 9, infection: 'yes', obs: obs({ sats: 89, o2: 'O2' }) }).band, 'Very low', 'sats thresholds are in air');
+    assert.match(C.sepsisNG254({ age: 9, infection: 'yes', obs: obs({ sats: 89, o2: 'O2' }) }).judgement, /Increased oxygen requirement/, 'on oxygen prompts the tick');
+    assert.equal(C.sepsisNG254({ age: 9, infection: 'yes', obs: obs({ sats: 89, o2: 'O2' }), ticks: { o2_increase: true } }).band, 'High');
+    assert.equal(C.sepsisNG254({ age: 9, infection: 'yes', obs: obs({ sats: 89, o2: 'O2' }), ticks: { o2_increase: true } }).judgement, '');
+    assert.equal(C.sepsisNG254({ age: 9, infection: 'yes', obs: obs({ sats: 97 }) }).judgement, '');
     assert.equal(C.sepsisNG254({ age: 9, infection: 'yes', obs: obs({ crt: 3, temp: 35.8 }) }).band, 'Medium');
     assert.equal(C.sepsisNG254({ age: 9, infection: 'yes', obs: obs({ avpu: 'V' }) }).band, 'High');
     assert.equal(C.sepsisNG254({ age: 9, infection: 'yes', obs: obs(), ticks: { rash: true } }).band, 'High');
