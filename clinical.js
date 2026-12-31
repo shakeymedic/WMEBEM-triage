@@ -408,7 +408,12 @@ export function sepsisNG254({ age, pregnant, infection, obs = {}, ticks = {}, im
     }
     actions += infantNote;
     const provisional = band !== 'High' && missing.length > 0;
-    return { ...base, status: 'assessed', band, risk, high, moderate, missing, actions, reassessMins, provisional, ageText, text: `${risk} (NG254, ${ageText})` };
+    // NG254 tables 1 and 2 give SpO2 thresholds "in air" or "increased oxygen requirement over baseline".
+    // A reading taken on oxygen cannot be judged against the in-air numbers, so prompt for the tick.
+    const judgement = (!young && sats !== null && has(obs.o2) && obs.o2 !== 'Air' && !ticks.o2_increase)
+        ? 'SpO2 was recorded on oxygen, so the in-air thresholds cannot be applied. If the child needs more oxygen than their baseline, tick "Increased oxygen requirement over baseline" (high risk, NICE NG254).'
+        : '';
+    return { ...base, status: 'assessed', band, risk, high, moderate, missing, actions, judgement, reassessMins, provisional, ageText, text: `${risk} (NG254, ${ageText})` };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -507,7 +512,9 @@ export function ng143TrafficLight({ age, obs, ticks = {} }) {
     if (has(obs.crt) && obs.crt >= 3) amber.push(`CRT ${obs.crt}s (>=3s)`);
     NG143_ITEMS.red.forEach(([k, t]) => { if (ticks[k]) red.push(t); });
     NG143_ITEMS.amber.forEach(([k, t]) => { if (ticks[k]) amber.push(t); });
-    const obsRecorded = has(obs.temp) && has(obs.rr) && has(obs.hr);
+    // NG143 1.2.8: temperature, heart rate, respiratory rate and capillary refill time are the routine set,
+    // so Green needs all four.
+    const obsRecorded = has(obs.temp) && has(obs.rr) && has(obs.hr) && has(obs.crt);
     let level = null;
     if (red.length) level = 'Red';
     else if (amber.length) level = 'Amber';
