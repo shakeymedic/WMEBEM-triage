@@ -5,7 +5,7 @@ import * as PR from './prompts.js';
 
 const SOURCES = { ...PLAN_SOURCES, ...PR.PROMPT_SOURCES };
 
-const VERSION = '21.13';
+const VERSION = '21.14';
 const AUTO_DISCRIMINATOR_TEXT = 'Abnormal vital signs';
 const HISTORY_KEY = 'triage_history_v20';
 const CURRENT_KEY = 'triage_current';
@@ -1509,7 +1509,10 @@ class TriageApp {
         if (r) {
             const tl = d.feverTL;
             if (!d.feverRelevant) { r.textContent = 'No fever recorded'; r.className = 'tool-result res-grey'; }
-            else { r.textContent = tl.level ? `${tl.level.toUpperCase()}${tl.level === 'Green' ? ' so far' : ''}` : 'Record temp, RR and HR'; r.className = `tool-result ${tl.level === 'Red' ? 'res-red' : tl.level === 'Amber' ? 'res-amber' : tl.level === 'Green' ? 'res-green' : 'res-grey'}`; }
+            else {
+                const o = s.obs, missingObs = [['temp', 'temp'], ['rr', 'RR'], ['hr', 'HR'], ['crt', 'CRT']].filter(([k]) => !C.has(o[k])).map(([, n]) => n);
+                const ask = missingObs.length ? `Record ${missingObs.length > 1 ? `${missingObs.slice(0, -1).join(', ')} and ${missingObs[missingObs.length - 1]}` : missingObs[0]}` : 'Traffic light incomplete';
+                r.textContent = tl.level ? `${tl.level.toUpperCase()}${tl.level === 'Green' ? ' so far' : ''}` : ask; r.className = `tool-result ${tl.level === 'Red' ? 'res-red' : tl.level === 'Amber' ? 'res-amber' : tl.level === 'Green' ? 'res-green' : 'res-grey'}`; }
             const au = this.$('ng143-auto');
             const obsItems = [...tl.red, ...tl.amber].filter(t => /\d/.test(t));
             if (au) au.textContent = obsItems.length ? `From obs: ${obsItems.join('; ')}` : '';
@@ -1695,7 +1698,7 @@ class TriageApp {
             sepsisRisk: d.sepsis.status === 'assessed' ? (d.sepsis.band || d.sepsis.risk) : null, infection: s.assess.infection,
             sepsisGuideline: d.sepsis.status === 'assessed' ? (d.sepsis.guideline || 'NG253') : null,
             sepsisLabel: d.sepsis.status === 'assessed' && d.sepsis.guideline === 'NG254' ? d.sepsis.risk : '',
-            feverTL: d.feverRelevant ? d.feverTL.level : null,
+            feverTL: d.feverRelevant ? d.feverTL.level : null, feverRelevant: !!d.feverRelevant,
             ng232: d.ng232 ? d.ng232.level : null, headInjury: !!d.ng232,
             rosierLikely: !!(d.rosier && d.rosier.likely), lkwHours,
             flags: {

@@ -212,6 +212,15 @@ test('Children: fever traffic light RED adds cultures, urine and paediatric seps
     assert.equal(well.cannula.size, null);
 });
 
+test('Children: fever under 5 with an incomplete traffic light (no CRT yet) still suggests a urine sample', () => {
+    const r = run({ age: 2, complaint: 'Unwell Child', discriminator: 'Viral symptoms', level: 'Green', feverTL: null, feverRelevant: true });
+    assert.equal(status(r, T.childUrine), 'suggested');
+    const noFever = run({ age: 2, complaint: 'Unwell Child', discriminator: 'Viral symptoms', level: 'Green', feverTL: null, feverRelevant: false });
+    assert.equal(status(noFever, T.childUrine), undefined);
+    const older = run({ age: 7, complaint: 'Unwell Child', discriminator: 'Viral symptoms', level: 'Green', feverTL: null, feverRelevant: true });
+    assert.equal(status(older, T.childUrine), undefined);
+});
+
 test('Head injury on an anticoagulant: bundle, neuro obs with NG232 frequency, cannula recommended', () => {
     const r = run({ age: 78, complaint: 'Falls', discriminator: 'Head injury with anticoagulants', level: 'Yellow', headInjury: true, ng232: 'consider8h', flags: { anticoag: true } });
     assert.equal(status(r, 'AE Head Injury on Warfarin', 'Bloods'), 'suggested');
