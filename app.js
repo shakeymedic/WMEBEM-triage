@@ -5,7 +5,7 @@ import * as PR from './prompts.js';
 
 const SOURCES = { ...PLAN_SOURCES, ...PR.PROMPT_SOURCES };
 
-const VERSION = '21.15';
+const VERSION = '21.16';
 const AUTO_DISCRIMINATOR_TEXT = 'Abnormal vital signs';
 const HISTORY_KEY = 'triage_history_v20';
 const CURRENT_KEY = 'triage_current';
@@ -74,6 +74,8 @@ class TriageApp {
         this.state = freshState();
         this.derived = {};
         this.built = {};
+        // v21.16: folded boxes the nurse has opened for this patient (cleared for each new patient).
+        this.folds = { open: new Set(), ask: false };
         this.$ = (id) => document.getElementById(id);
 
         this.initPreferences();
@@ -115,6 +117,10 @@ class TriageApp {
         this.$('set-dictation').checked = this.dictation;
         this.$('set-dark').checked = store.get('theme') === 'dark';
         this.$('set-plain-copy').checked = this.plainCopy;
+        this.showAll = store.get('showAll') === 'on';
+        this.$('set-show-all').checked = this.showAll;
+        document.body.classList.toggle('show-all', this.showAll);
+        this.showSources = store.get('planSources') === 'on';
         this.$('btn-history').classList.toggle('hidden', this.shared);
     }
 
@@ -736,6 +742,18 @@ class TriageApp {
             store.set('plainCopy', this.plainCopy ? 'on' : 'off');
             this.renderNote();
         });
+        this.$('set-show-all').addEventListener('change', (e) => {
+            this.showAll = e.target.checked;
+            store.set('showAll', this.showAll ? 'on' : 'off');
+            document.body.classList.toggle('show-all', this.showAll);
+            this.renderQuestions();
+            this.renderFolds();
+        });
+        this.$('btn-plan-sources').addEventListener('click', () => {
+            this.showSources = !this.showSources;
+            store.set('planSources', this.showSources ? 'on' : 'off');
+            this.renderFolds();
+        });
         this.$('set-dark').addEventListener('change', (e) => {
             if (e.target.checked) document.documentElement.setAttribute('data-theme', 'dark');
             else document.documentElement.removeAttribute('data-theme');
@@ -846,6 +864,7 @@ class TriageApp {
     focusNextObs(from) {
         const stops = [];
         this.$('obs-form').querySelectorAll('.obs-item').forEach(item => {
+            if (item.classList.contains('fold-hidden')) return;
             item.querySelectorAll('input.obs-input, select.obs-input').forEach(x => stops.push(x));
             const seg = item.querySelector('.segmented-control');
             if (seg) stops.push(seg.querySelector('button.active') || seg.querySelector('button'));
@@ -886,6 +905,62 @@ class TriageApp {
         card.classList.toggle('quick-open', open);
         const b = card.querySelector('.quick-more');
         if (b) { b.textContent = `${open ? 'Hide' : 'Show'} ${b.dataset.label}`; b.setAttribute('aria-expanded', String(open)); }
+        this.renderFolds();
+    }
+
+    // v21.16: boxes that are not always needed start folded. Each opens by itself when it applies
+    // (a value is in it, the patient is a child, it is listed in "Still to record", ...), or when the nurse taps "More".
+    foldAuto(key) {
+        const s = this.state, p = s.patient, o = s.obs, d = this.derived, has = C.has;
+        const missing = d.missing || [];
+        switch (key) {
+            case 'ref': return !!(p.localRef || '').trim();
+            case 'weight': return d.isPaeds || has(p.weight);
+            case 'social': return !!(s.prehospital.social || '').trim();
+            case 'cfs': return (p.age !== null && p.age >= 65) || s.frailty.cfs !== null;
+            case 'treatment': return d.isPaeds || !!(s.history.treatmentNotes || '').trim();
+            case 'moreobs': {
+                if (d.isPaeds || s.patient.pregnant) return true;
+                if ([o.crt, o.gcsE, o.gcsV, o.gcsM, o.bm, o.ketones].some(has) || (o.pupils || '').trim()) return true;
+                if (o.avpu && o.avpu !== 'A') return true;
+                if (missing.some(m => /\bBM\b|GCS|CRT|glucose/.test(m))) return true;
+                if (/^(Head Injury|Fits and Seizures|Diabetes|Collapse|Confusion|Behaving Strangely|Overdose and Poisoning|Apparently Drunk|Unwell Adult|Suspected Stroke|Suspected TIA|Major Trauma|Elderly Care \/ Off Legs|Hypoglycaemia in Neonate \/ Child)$/.test(s.complaint.name || '')) return true;
+                const plan = d.plan ? d.plan.items : [];
+                return plan.some(i => /Capillary blood (glucose|ketones)/.test(i.name) && (i.status === 'now' || i.status === 'suggested'));
+            }
+            default: return false;
+        }
+    }
+
+    renderFolds() {
+        const quick = document.body.classList.contains('quick-mode');
+        document.querySelectorAll('.card').forEach(card => {
+            const items = [...card.querySelectorAll('.fold[data-fold]')];
+            const btn = card.querySelector('.fold-more');
+            if (!items.length) return;
+            const cardKey = card.id;
+            const userOpen = this.folds.open.has(cardKey) || (quick && card.classList.contains('quick-open'));
+            const folded = [];
+            items.forEach(el => {
+                const show = this.showAll || userOpen || this.foldAuto(el.dataset.fold) || el.contains(document.activeElement);
+                el.classList.toggle('fold-hidden', !show);
+                const usable = !el.classList.contains('hidden') && !(quick && el.classList.contains('quick-hide') && !card.classList.contains('quick-open'));
+                if (!this.foldAuto(el.dataset.fold) && usable && !folded.includes(el.dataset.foldLabel)) folded.push(el.dataset.foldLabel);
+            });
+            if (!btn) return;
+            const offer = !this.showAll && folded.length > 0;
+            btn.classList.toggle('hidden', !offer);
+            if (offer) {
+                btn.textContent = userOpen && !(quick && card.classList.contains('quick-open') && !this.folds.open.has(cardKey)) ? `Fold away ${folded.join(', ')}` : `+ ${folded.join(', ')}`;
+                btn.setAttribute('aria-expanded', String(this.folds.open.has(cardKey)));
+            }
+        });
+        const plan = this.$('card-plan');
+        plan.classList.toggle('sources-hidden', !this.showSources && !this.showAll);
+        const sb = this.$('btn-plan-sources');
+        sb.classList.toggle('hidden', this.showAll);
+        sb.textContent = this.showSources ? 'Hide sources' : 'Show sources';
+        sb.setAttribute('aria-pressed', String(this.showSources));
     }
 
     onAction(action, el) {
@@ -897,6 +972,23 @@ class TriageApp {
                 break;
             }
             case 'switch-head-injury': this.setComplaint('Head Injury'); break;
+            case 'fold-toggle': {
+                const id = el.closest('.card').id;
+                if (this.folds.open.has(id)) this.folds.open.delete(id); else this.folds.open.add(id);
+                this.renderFolds();
+                break;
+            }
+            case 'ask-toggle': this.folds.ask = !this.folds.ask; this.renderQuestions(); break;
+            case 'screen-rest-no': {
+                const age = this.state.patient.age;
+                Object.entries(this.data.screening).forEach(([key, def]) => {
+                    if (def.options || key === 'hiv' || this.state.screening[key]) return;
+                    const shown = (def.minAge === undefined || (age !== null && age >= def.minAge)) && (def.maxAge === undefined || (age !== null && age <= def.maxAge));
+                    if (shown) this.state.screening[key] = 'No';
+                });
+                this.set('screening', this.state.screening);
+                break;
+            }
             case 'quick-more': { const card = el.closest('.card'); this.setQuickOpen(card, !card.classList.contains('quick-open')); break; }
             case 'rosier-done': this.set('assess.stroke.rosierDone', !this.state.assess.stroke.rosierDone); break;
             case 'hr-none': this.set('history.riskNone', !this.state.history.riskNone); break;
@@ -1043,6 +1135,7 @@ class TriageApp {
         this.renderClocks();
         this.renderQuestions();
         this.renderNursingActions();
+        this.renderFolds();
         this.renderNote();
     }
 
@@ -1351,7 +1444,11 @@ class TriageApp {
         box.classList.remove('hidden');
         const open = qs.filter(q => !asked[q.id]), done = qs.length - open.length;
         const srcs = [...new Set(open.map(q => q.source).filter(k => k !== 'local'))];
-        box.innerHTML = `<div class="tool-head"><span class="tool-title">Questions still to ask</span><span class="tool-result">${open.length ? `${open.length} to ask` : 'All asked'}</span></div>` +
+        const expanded = this.folds.ask || this.showAll;
+        box.classList.toggle('ask-folded', !expanded);
+        const head = `<button type="button" class="tool-head ask-toggle" data-action="ask-toggle" aria-expanded="${expanded}"><span class="tool-title">Questions still to ask <span class="text-muted">history prompts - optional</span></span><span class="tool-result">${open.length ? `${open.length} to ask` : 'All asked'} <span class="chevron" aria-hidden="true">${expanded ? '▴' : '▾'}</span></span></button>`;
+        if (!expanded) { box.innerHTML = head; return; }
+        box.innerHTML = head +
             '<p class="tool-note">Prompts to help the history. They do not change the category and are not added to the note - record the answers in the usual boxes.</p>' +
             (open.length ? `<ul class="ask-list">${open.map(q => `<li><span>${esc(q.text)}</span><button type="button" class="btn-tiny" data-action="ask-done" data-id="${esc(q.id)}" aria-label="Mark as asked: ${esc(q.text)}">Asked</button></li>`).join('')}</ul>` : '') +
             (done ? `<button type="button" class="btn-tiny" data-action="ask-reset">Show the ${done} asked again</button>` : '') +
@@ -1422,7 +1519,7 @@ class TriageApp {
             else cls = e.score >= 5 ? 'ews-crit' : (e.score >= 1 ? 'ews-mid' : 'ews-low');
         }
         const tags = e.params.filter(p => p.points > 0).map(p => `<span class="news-tag">${esc(p.label)} ${esc(p.value)} (+${p.points})</span>`).join('')
-            + e.missing.map(m => `<span class="news-tag missing">${esc(m)} not scored yet</span>`).join('')
+            + (e.missing.length ? `<span class="news-tag missing">Not scored yet: ${esc(e.missing.join(', '))}</span>` : '')
             + (e.type === 'MEWS' ? (e.concerns || []).map(c => `<span class="news-tag">Concern: ${esc(c)}</span>`).join('') + (e.raised ? `<span class="news-tag">${esc(e.raised)}</span>` : '') : '');
         const sum = d.newsSum;
         const prov = sum && sum.status === 'provisional'
@@ -1567,6 +1664,10 @@ class TriageApp {
             if (def.options) { const sel = this.$(`screen-input-${key}`); if (sel && sel.value !== v) sel.value = v; }
             else document.querySelectorAll(`#toggle-${key} button`).forEach(b => b.classList.toggle('active', b.dataset.value === v));
         });
+        // "No to all the rest" only while a yes/no question (other than HIV testing) is still blank.
+        const left = Object.entries(this.data.screening).some(([key, def]) => !def.options && key !== 'hiv' && !this.state.screening[key]
+            && (def.minAge === undefined || (age !== null && age >= def.minAge)) && (def.maxAge === undefined || (age !== null && age <= def.maxAge)));
+        this.$('screen-rest').classList.toggle('hidden', !left);
     }
 
     renderCorridor() {
@@ -2305,6 +2406,7 @@ class TriageApp {
         this.$('flacc-panel').classList.add('hidden');
         this.setSectionCollapsed('obs-section-toggle', 'obs-collapsible-body', false);
         this.built = {};
+        this.folds = { open: new Set(), ask: false };
         this.compute();
         this.render();
         this.saveCurrent();

@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>EMEvidence Triage v21.15</title>
+    <title>EMEvidence Triage v21.16</title>
     <link rel="stylesheet" href="styles.css">
     <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#005EB8">
@@ -79,6 +79,7 @@
             <label class="check-row" for="set-shared"><input type="checkbox" id="set-shared"> <span>Shared / generic login computer <small class="text-muted">Recent Patients is switched off and cleared</small></span></label>
             <label class="check-row mt-10" for="set-dictation"><input type="checkbox" id="set-dictation"> <span>Show dictation (microphone) buttons <small class="text-muted">Only if this computer has a microphone. In Chrome and Edge, dictation usually sends the audio to the browser maker (Google or Microsoft) to turn it into text: do not dictate names, dates of birth, NHS numbers or addresses.</small></span></label>
             <label class="check-row mt-10" for="set-plain-copy"><input type="checkbox" id="set-plain-copy"> <span>Copy the EPR note as plain text only <small class="text-muted">Use this if your EPR pastes the bold headings badly</small></span></label>
+            <label class="check-row mt-10" for="set-show-all"><input type="checkbox" id="set-show-all"> <span>Show every box, with nothing folded away <small class="text-muted">By default, boxes that are not always needed (local ref, adult weight, social, Clinical Frailty Scale under 65, extra obs, treatment already given, plan sources) are folded and open by themselves when they apply</small></span></label>
             <label class="check-row mt-10" for="set-dark"><input type="checkbox" id="set-dark"> <span>Dark mode</span></label>
             <button type="button" id="btn-clear-history" class="btn-secondary mt-15">Clear recent patients now</button>
             <p class="hint mt-10">Recent patients are kept on this computer only and deleted automatically after 12 hours.</p>
@@ -88,8 +89,15 @@
 
     <div id="modal-whatsnew" class="modal hidden" aria-hidden="true">
         <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="whatsnew-heading">
-            <h3 id="whatsnew-heading">What's new in v21.15</h3>
+            <h3 id="whatsnew-heading">What's new in v21.16</h3>
             <ul class="whatsnew-list">
+                <li><strong>v21.16 - less on screen, fewer taps (January 2027).</strong></li>
+                <li><strong>Boxes that are not always needed are folded away</strong> behind a small "+" button that names them: local ref, adult weight, social, Clinical Frailty Scale under 65, CRT / GCS / BM / ketones / pupils, and treatment already given. Each one opens by itself when it applies: when something is in it, for children (weight, extra obs, treatment given), at 65 and over (frailty), and for the extra obs when consciousness is not Alert, BM or GCS is in "Still to record", a BM or ketone check is suggested, or the complaint needs them (for example head injury, fits, diabetes, collapse, overdose, stroke). Anything folded is still in the note as before.</li>
+                <li><strong>Questions still to ask</strong> now show as one line with the count. Tap it to see them.</li>
+                <li><strong>Screening:</strong> after asking the questions, "No to all the rest" answers No to every yes/no question still blank, in one tap. HIV testing and alcohol are left for you.</li>
+                <li><strong>Plan:</strong> the reasons stay, but the source references and general notes are behind "Show sources" (the app remembers your choice).</li>
+                <li><strong>Obs:</strong> the obs not yet scored are listed on one line instead of one tag each.</li>
+                <li><strong>Settings:</strong> tick "Show every box, with nothing folded away" to go back to the full form. The header now shows the right version number.</li>
                 <li><strong>v21.15 - child analgesia (January 2027).</strong></li>
                 <li><strong>Paracetamol and ibuprofen:</strong> the app now shows paracetamol per kg (15 mg/kg, maximum 1 g per dose) and points to the licensed ibuprofen age and weight band. It no longer works out a dose in mg from the child's weight: calculate it yourself and have it checked.</li>
                 <li><strong>v21.14 - fever under 5 (January 2027).</strong></li>
@@ -177,7 +185,7 @@
             <span class="logo-text">EMEvidence</span>
             <div>
                 <h1>Triage Dashboard</h1>
-                <span class="version-tag">v21.11 · MTS · NEWS2 · Not clinically signed off</span>
+                <span class="version-tag">v21.16 · MTS · NEWS2 · Not clinically signed off</span>
             </div>
         </div>
         <div class="header-controls">
@@ -208,7 +216,7 @@
                         <label for="arrival-time">Arrival time</label>
                         <input type="time" id="arrival-time">
                     </div>
-                    <div class="form-group quick-hide">
+                    <div class="form-group quick-hide fold" data-fold="ref" data-fold-label="local ref">
                         <label for="patient-ref">Local ref <span class="text-muted">optional</span></label>
                         <input type="text" id="patient-ref" maxlength="12" placeholder="Chair / cubicle" autocomplete="off">
                     </div>
@@ -238,7 +246,7 @@
                             <button data-value="Female" type="button">Female</button>
                         </div>
                     </div>
-                    <div class="form-group">
+                    <div class="form-group fold" data-fold="weight" data-fold-label="weight">
                         <label for="patient-weight">Weight (kg)</label>
                         <input type="number" id="patient-weight" inputmode="decimal" placeholder="Measured" step="0.1">
                         <small class="hint" id="weight-estimate"></small>
@@ -272,6 +280,7 @@
                         <input type="text" id="amb-caseid" placeholder="e.g. 0974" autocomplete="off">
                     </div>
                 </div>
+                <button type="button" class="fold-more btn-tiny hidden" data-action="fold-toggle" aria-expanded="false"></button>
             </section>
 
             <section class="card hidden" id="card-handover">
@@ -307,8 +316,9 @@
                 </div>
                 <div class="form-grid quick-hide">
                     <div class="form-group amb-only"><label for="ph-tx-time">Time given <span class="text-muted">if known</span></label><input type="time" id="ph-tx-time"></div>
-                    <div class="form-group"><label for="ph-social">Social <span class="text-muted">optional</span></label><input type="text" id="ph-social" placeholder="e.g. Frame, PoC 3x daily" autocomplete="off"></div>
+                    <div class="form-group fold" data-fold="social" data-fold-label="social"><label for="ph-social">Social <span class="text-muted">optional</span></label><input type="text" id="ph-social" placeholder="e.g. Frame, PoC 3x daily" autocomplete="off"></div>
                 </div>
+                <button type="button" class="fold-more btn-tiny hidden" data-action="fold-toggle" aria-expanded="false"></button>
                 <button type="button" class="quick-more btn-tiny" data-action="quick-more" aria-expanded="false" data-label="pre-hospital obs, treatment and social">Show pre-hospital obs, treatment and social</button>
             </section>
 
@@ -338,7 +348,7 @@
                     <div class="pain-btn-group" id="pain-btn-container" role="radiogroup" aria-labelledby="pain-label"></div>
                     <div id="flacc-panel" class="tool-panel hidden"></div>
                 </div>
-                <div class="form-group quick-hide" id="frailty-section">
+                <div class="form-group quick-hide fold" id="frailty-section" data-fold="cfs" data-fold-label="Clinical Frailty Scale (for 65 and over)">
                     <div class="label-row">
                         <label id="cfs-label">Clinical Frailty Scale <span id="cfs-readout" class="pain-readout">not assessed</span></label>
                         <div class="label-actions"><button type="button" class="btn-tiny" id="btn-cfs-guide" aria-expanded="false" aria-controls="cfs-guide">Show criteria</button></div>
@@ -348,6 +358,7 @@
                     <div id="cfs-guide" class="tool-panel hidden"></div>
                 </div>
                 <div id="complaint-tools"></div>
+                <button type="button" class="fold-more btn-tiny hidden" data-action="fold-toggle" aria-expanded="false"></button>
                 <button type="button" class="quick-more btn-tiny" data-action="quick-more" aria-expanded="false" data-label="Clinical Frailty Scale">Show Clinical Frailty Scale</button>
             </section>
 
@@ -368,19 +379,20 @@
                         <div class="obs-item" data-param="hr"><label for="obs-hr">Heart rate</label><input type="number" id="obs-hr" class="obs-input" enterkeyhint="next" inputmode="numeric" placeholder="bpm"></div>
                         <div class="obs-item" data-param="temp"><label for="obs-temp">Temp</label><input type="number" id="obs-temp" class="obs-input" enterkeyhint="next" inputmode="decimal" step="0.1" placeholder="°C"></div>
                         <div class="obs-item obs-wide" data-param="avpu"><label>Consciousness (ACVPU)</label><div class="segmented-control obs-input" id="seg-avpu" data-keys="a,c,v,p,u"><button data-value="A" type="button" title="Alert">A</button><button data-value="C" type="button" title="New confusion">C</button><button data-value="V" type="button" title="Voice">V</button><button data-value="P" type="button" title="Pain">P</button><button data-value="U" type="button" title="Unresponsive">U</button></div></div>
-                        <div class="obs-item" data-param="crt"><label for="obs-crt">CRT</label><input type="number" id="obs-crt" class="obs-input" enterkeyhint="next" inputmode="decimal" placeholder="secs"></div>
-                        <div class="obs-item obs-wide" data-param="gcs"><label>GCS <span class="text-muted" id="gcs-total"></span></label>
+                        <div class="obs-item fold" data-fold="moreobs" data-fold-label="CRT, GCS, BM, ketones, pupils" data-param="crt"><label for="obs-crt">CRT</label><input type="number" id="obs-crt" class="obs-input" enterkeyhint="next" inputmode="decimal" placeholder="secs"></div>
+                        <div class="obs-item obs-wide fold" data-fold="moreobs" data-fold-label="CRT, GCS, BM, ketones, pupils" data-param="gcs"><label>GCS <span class="text-muted" id="gcs-total"></span></label>
                             <div class="gcs-row">
                                 <select id="obs-gcs-e" class="obs-input" aria-label="GCS eyes"><option value="">E</option><option>4</option><option>3</option><option>2</option><option>1</option></select>
                                 <select id="obs-gcs-v" class="obs-input" aria-label="GCS verbal"><option value="">V</option><option>5</option><option>4</option><option>3</option><option>2</option><option>1</option></select>
                                 <select id="obs-gcs-m" class="obs-input" aria-label="GCS motor"><option value="">M</option><option>6</option><option>5</option><option>4</option><option>3</option><option>2</option><option>1</option></select>
                             </div>
                         </div>
-                        <div class="obs-item" data-param="bm"><label for="obs-bm">BM</label><input type="number" id="obs-bm" class="obs-input" enterkeyhint="next" inputmode="decimal" step="0.1" placeholder="mmol/L"></div>
-                        <div class="obs-item" data-param="ketones"><label for="obs-ketones">Ketones <small class="text-muted">if checked</small></label><input type="number" id="obs-ketones" class="obs-input" enterkeyhint="next" inputmode="decimal" step="0.1" placeholder="mmol/L"></div>
-                        <div class="obs-item" data-param="pupils"><label for="obs-pupils">Pupils</label><input type="text" id="obs-pupils" class="obs-input" placeholder="PEARL" autocomplete="off"></div>
+                        <div class="obs-item fold" data-fold="moreobs" data-fold-label="CRT, GCS, BM, ketones, pupils" data-param="bm"><label for="obs-bm">BM</label><input type="number" id="obs-bm" class="obs-input" enterkeyhint="next" inputmode="decimal" step="0.1" placeholder="mmol/L"></div>
+                        <div class="obs-item fold" data-fold="moreobs" data-fold-label="CRT, GCS, BM, ketones, pupils" data-param="ketones"><label for="obs-ketones">Ketones <small class="text-muted">if checked</small></label><input type="number" id="obs-ketones" class="obs-input" enterkeyhint="next" inputmode="decimal" step="0.1" placeholder="mmol/L"></div>
+                        <div class="obs-item fold" data-fold="moreobs" data-fold-label="CRT, GCS, BM, ketones, pupils" data-param="pupils"><label for="obs-pupils">Pupils</label><input type="text" id="obs-pupils" class="obs-input" placeholder="PEARL" autocomplete="off"></div>
                         <div class="obs-item" data-param="scale2"><label class="check-row check-row-plain" for="obs-scale2"><input type="checkbox" id="obs-scale2"> <span>CO₂ retainer <small class="text-muted">SpO₂ scale 2</small></span></label></div>
                     </div>
+                    <button type="button" class="fold-more btn-tiny hidden" data-action="fold-toggle" aria-expanded="false"></button>
                     <div id="visual-ews-container" class="ews-display"></div>
                     <div id="sepsis-screen-container" class="tool-panel"></div>
                 </div>
@@ -427,13 +439,14 @@
                     <div class="label-actions"><div class="segmented-control yn"><button type="button" id="btn-hr-none" data-action="hr-none" aria-pressed="false">None of these</button></div></div></div>
                     <div id="high-risk-meds-grid" class="high-risk-meds-grid"></div>
                 </div>
-                <div class="form-group quick-hide" id="card-treatment-given">
+                <div class="form-group quick-hide fold" id="card-treatment-given" data-fold="treatment" data-fold-label="treatment already given">
                     <div class="label-row">
                         <label for="treatment-notes">Treatment already given <span class="text-muted">before triage, with times</span></label>
                         <div class="label-actions"><button type="button" class="mic-btn" data-target="treatment-notes" aria-label="Dictate treatment given">🎤</button></div>
                     </div>
                     <textarea id="treatment-notes" rows="2" placeholder="e.g. Paracetamol 1g PO at 14:20 (by parent / self)…"></textarea>
                 </div>
+                <button type="button" class="fold-more btn-tiny hidden" data-action="fold-toggle" aria-expanded="false"></button>
                 <button type="button" class="quick-more btn-tiny" data-action="quick-more" aria-expanded="false" data-label="PMH, medicines and high-risk groups">Show PMH, medicines and high-risk groups</button>
             </section>
 
@@ -452,13 +465,14 @@
                 </h2>
                 <div id="screening-body" class="stack">
                     <div id="ipc-panel" class="tool-panel"></div>
+                    <div class="screen-rest quick-hide" id="screen-rest"><button type="button" class="btn-secondary" data-action="screen-rest-no" id="btn-screen-rest-no">No to all the rest</button> <small class="text-muted">Answers "No" to each yes/no question still blank, after you have asked them. Not HIV testing or alcohol.</small></div>
                     <div id="screening-container" class="screening-grid quick-hide"></div>
                 </div>
                 <button type="button" class="quick-more btn-tiny" data-action="quick-more" aria-expanded="false" data-label="screening questions">Show screening questions</button>
             </section>
 
-            <section class="card" id="card-plan">
-                <h2 class="section-title">Plan &amp; placement</h2>
+            <section class="card sources-hidden" id="card-plan">
+                <h2 class="section-title plan-title"><span>Plan &amp; placement</span><button type="button" class="btn-tiny" id="btn-plan-sources" aria-pressed="false">Show sources</button></h2>
                 <div id="universal-checks-container" class="hidden universal-checks"></div>
                 <div id="protocol-actions"><p class="placeholder-text">Choose a complaint to see suggested investigations.</p></div>
                 <div id="nursing-actions" class="nursing-actions hidden"></div>
@@ -530,7 +544,7 @@
     </aside>
 
     <footer>
-        <p>v21.11 · Not clinically signed off · Follow local trust guidelines · <a href="#" id="link-whatsnew">What's new</a></p>
+        <p>v21.16 · Not clinically signed off · Follow local trust guidelines · <a href="#" id="link-whatsnew">What's new</a></p>
     </footer>
 
     <script type="module" src="app.js"></script>

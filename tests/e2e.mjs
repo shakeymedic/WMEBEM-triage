@@ -34,8 +34,10 @@ async function fresh(width = 943, opts = {}) {
         try {
             if (!sessionStorage.getItem('__init')) {
                 localStorage.clear();
-                localStorage.setItem('seenVersion', '21.15');
+                localStorage.setItem('seenVersion', '21.16');
                 if (o.shared) localStorage.setItem('sharedComputer', 'on');
+                // Older scenarios fill every box, so they run with nothing folded; the v21.16 fold tests pass { folds: true }.
+                if (!o.folds) localStorage.setItem('showAll', 'on');
                 sessionStorage.setItem('initials', o.initials ?? 'JT');
                 sessionStorage.setItem('__init', '1');
             }
@@ -432,7 +434,7 @@ await setObs(p, { rr: 24, sats: 93, hr: 112 });
 let ews = await p.textContent('#visual-ews-container');
 check('Partial obs: provisional NEWS2 shown with a minimum', ews.includes('Provisional NEWS2 at least 6 (3 of 7 obs)'), ews);
 check('Partial obs: risk is "or higher"', ews.includes('Medium risk or higher'), ews);
-check('Partial obs: missing obs named, not scored as 0', ews.includes('Systolic BP not scored yet') && ews.includes('not</strong> counted as 0'.replace(/<\/?strong>/g, '')), ews);
+check('Partial obs: missing obs named, not scored as 0', /Not scored yet: [^<]*Systolic BP/.test(ews) && ews.includes('not</strong> counted as 0'.replace(/<\/?strong>/g, '')), ews);
 check('Partial obs: sticky strip shows provisional NEWS2', (await p.textContent('#ews-mini')).includes('provisional') && await p.isVisible('#ews-mini'));
 n = await note(p);
 check('Partial obs: note says PROVISIONAL and lists missing', n.includes('NEWS2: PROVISIONAL - at least 6 from 3 of 7 obs') && n.includes('Not yet recorded, not scored: Air/O2, Systolic BP, Consciousness, Temp'), n.split('\n').find(l => l.includes('NEWS2')));
@@ -775,6 +777,85 @@ check('v21.11 clocks: ECG clock for chest pain', /ECG/.test(await p.textContent(
 await p.locator('#clocks-strip button[data-action="ecg-done"]').click();
 check('v21.11 clocks: ECG done in the strip matches the ECG panel', /Done/.test(await p.textContent('#clocks-strip [data-clock="ecg"]')) && /Done/.test(await p.textContent('#ecg-panel')));
 check('v21.11 settings: dictation warns about sending audio', (await p.textContent('#modal-settings')).includes('do not dictate names'));
+allErrors.push(...p.errors); await p.context().close();
+
+// v21.16: boxes that are not always needed start folded and open by themselves when they apply.
+p = await fresh(943, { folds: true });
+const vis = (sel) => p.isVisible(sel);
+check('v21.16 folds: local ref, weight, social, CFS, extra obs and treatment folded for a blank walk-in', !(await vis('#patient-ref')) && !(await vis('#patient-weight')) && !(await vis('#ph-social')) && !(await vis('#cfs-btn-container')) && !(await vis('#obs-bm')) && !(await vis('#obs-gcs-e')) && !(await vis('#treatment-notes')));
+check('v21.16 folds: essentials still shown', await vis('#patient-age') && await vis('#obs-rr') && await vis('#obs-temp') && await vis('#seg-avpu') && await vis('#obs-scale2') && await vis('#allergies') && await vis('#pmh') && await vis('#meds') && await vis('#high-risk-meds-grid') && await vis('#ipc-panel') && await vis('#screening-container'));
+const moreBtn = p.locator('#card-patient .fold-more');
+check('v21.16 folds: "+" button names what is folded', (await moreBtn.textContent()).includes('local ref') && (await moreBtn.textContent()).includes('weight'), await moreBtn.textContent());
+await moreBtn.click();
+check('v21.16 folds: tapping it opens the folded boxes', await vis('#patient-ref') && await vis('#patient-weight'));
+await p.fill('#patient-ref', 'C4');
+await moreBtn.click();
+check('v21.16 folds: a box with something in it stays open after folding', await vis('#patient-ref') && !(await vis('#patient-weight')));
+await p.fill('#patient-age', '7');
+check('v21.16 folds: child opens weight, extra obs and treatment given', await vis('#patient-weight') && await vis('#obs-crt') && await vis('#obs-bm') && await vis('#treatment-notes'));
+await p.fill('#patient-age', '72');
+check('v21.16 folds: CFS opens by itself at 65 and over', await vis('#cfs-btn-container'));
+await p.fill('#patient-age', '40');
+check('v21.16 folds: CFS folded under 65', !(await vis('#cfs-btn-container')));
+await seg(p, 'seg-sex', 'Male');
+await pick(p, 'Head Injury');
+check('v21.16 folds: head injury opens GCS, BM and pupils', await vis('#obs-gcs-e') && await vis('#obs-bm') && await vis('#obs-pupils'));
+await pick(p, 'Wounds');
+check('v21.16 folds: wounds keeps extra obs folded', !(await vis('#obs-gcs-e')));
+await p.click('#seg-avpu button[data-value="V"]');
+check('v21.16 folds: ACVPU not Alert opens GCS and BM', await vis('#obs-gcs-e') && await vis('#obs-bm'));
+await p.click('#seg-avpu button[data-value="V"]');
+await pick(p, 'Suspected Stroke');
+check('v21.16 folds: stroke opens BM', await vis('#obs-bm'));
+await pick(p, 'Chest Pain');
+// Keyboard obs entry skips folded boxes.
+await p.focus('#seg-avpu button'); await p.keyboard.press('a');
+check('v21.16 folds: keyboard ACVPU does not jump into a folded box', await p.evaluate(() => !document.activeElement.closest('.fold-hidden')));
+// Questions still to ask: folded to one line.
+check('v21.16 questions: folded to a header with the count', await vis('#ask-panel') && !(await vis('#ask-panel .ask-list')) && /\d+ to ask/.test(await p.textContent('#ask-panel')));
+await p.click('#ask-panel .ask-toggle');
+check('v21.16 questions: tap opens the list', await vis('#ask-panel .ask-list'));
+// Plan: sources folded behind one button.
+check('v21.16 plan: sources and intro hidden by default', !(await p.locator('#card-plan .protocol-source').first().isVisible()) && !(await vis('#card-plan .plan-intro')));
+check('v21.16 plan: reasons still shown', await p.locator('#card-plan .cannula-reasons').first().isVisible());
+await p.click('#btn-plan-sources');
+check('v21.16 plan: "Show sources" shows them', await p.locator('#card-plan .protocol-source').first().isVisible() && await vis('#card-plan .plan-intro'));
+await p.click('#btn-plan-sources');
+// NEWS2: one line for the obs not yet scored.
+check('v21.16 obs: missing obs in one line', (await p.locator('#visual-ews-container .news-tag.missing').count()) === 1);
+// Screening: No to all the rest.
+await p.click('#toggle-smoking button[data-value="Yes"]');
+await p.click('#btn-screen-rest-no');
+const scr = await p.evaluate(() => window.app.state.screening);
+check('v21.16 screening: "No to all the rest" answers the blank yes/no questions', scr.smoking === 'Yes' && scr.mental_health === 'No' && scr.domestic_violence === 'No' && scr.veteran === 'No' && scr.learning_disability === 'No' && scr.homeless === 'No', JSON.stringify(scr));
+check('v21.16 screening: HIV testing and alcohol left alone', !scr.hiv && !scr.alcohol, JSON.stringify(scr));
+check('v21.16 screening: button goes once nothing is blank', !(await vis('#btn-screen-rest-no')));
+check('v21.16 screening: answers in the note', (await note(p)).includes('Mental Health / Capacity Concern: No'));
+// Settings: show everything.
+await p.click('#btn-settings'); await p.check('#set-show-all'); await p.click('#modal-settings [data-close-modal]');
+check('v21.16 settings: "Show every box" unfolds everything', await vis('#patient-weight') && await vis('#ph-social') && await vis('#cfs-btn-container') && await vis('#obs-crt') && await vis('#ask-panel .ask-list') && await p.locator('#card-plan .protocol-source').first().isVisible());
+await p.click('#btn-settings'); await p.uncheck('#set-show-all'); await p.click('#modal-settings [data-close-modal]');
+// New patient folds again.
+await p.click('#btn-reset');
+check('v21.16 folds: new patient starts folded again', !(await vis('#patient-ref')) && !(await vis('#obs-bm')));
+check('v21.16 version shown in header and footer', (await p.textContent('.version-tag')).startsWith('v21.16') && (await p.textContent('footer')).includes('v21.16'));
+allErrors.push(...p.errors); await p.context().close();
+
+// v21.16 fast triage still works alongside folds.
+p = await fresh(943, { folds: true });
+await p.click('#btn-quick-mode');
+await p.locator('#card-history .quick-more').click();
+check('v21.16 fast triage: "Show" on history also shows treatment given', await p.isVisible('#pmh') && await p.isVisible('#treatment-notes'));
+await p.click('#btn-quick-mode');
+allErrors.push(...p.errors); await p.context().close();
+
+// v21.16 phone: folded layout is much shorter.
+p = await fresh(412, { folds: true });
+await p.fill('#patient-age', '54'); await seg(p, 'seg-sex', 'Male'); await pick(p, 'Chest Pain');
+const foldedH = await p.evaluate(() => document.documentElement.scrollHeight);
+await p.click('#btn-settings'); await p.check('#set-show-all'); await p.click('#modal-settings [data-close-modal]');
+const fullH = await p.evaluate(() => document.documentElement.scrollHeight);
+check('v21.16 phone: folded page is shorter than everything shown', foldedH < fullH - 400, `${foldedH} vs ${fullH}`);
 allErrors.push(...p.errors); await p.context().close();
 
 // Security policy: the start-up script still runs from its file, and the service worker registers under the policy.
