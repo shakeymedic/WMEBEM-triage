@@ -59,6 +59,7 @@ export const FACT_DEFAULTS = {
     sepsisLabel: '',           // the guideline's own wording, e.g. 'Moderate to high risk (2 criteria)'
     infection: null,           // 'yes' | 'no' | null
     feverTL: null,             // NG143 under 5s, only when fever is relevant: 'Red' | 'Amber' | 'Green' | null
+    feverRelevant: false,      // NG143 applies (under 5) and fever is recorded or reported, even if the traffic light is incomplete
     ng232: null,               // NG232 level: '1h' | '8h' | 'consider8h' | 'observe4h' | 'none' | null
     headInjury: false,         // the NG232 tool is in use
     rosierLikely: false, lkwHours: null,
@@ -330,7 +331,9 @@ export function evaluatePlan(input, bloodProfiles = {}) {
 
     // Urine
     const a = age(f);
-    if (isChild(f) && a < 5 && f.feverTL) bed(T.childUrine, 'suggested', 'Fever in a child under 5 - urine sample to look for UTI', 'ng143');
+    // Any recorded or reported fever in an under-5, whether or not the traffic light is complete
+    // (e.g. capillary refill not yet recorded, so no Green result).
+    if (isChild(f) && a < 5 && (f.feverTL || f.feverRelevant)) bed(T.childUrine, 'suggested', 'Fever in a child under 5 - urine sample to look for UTI', 'ng143');
     if (f.pregnant && ((has(f.obs.sbp) && Number(f.obs.sbp) >= 140) || (has(f.obs.dbp) && Number(f.obs.dbp) >= 90))) {
         bed(T.urine, 'suggested', `Pregnant with BP ${f.obs.sbp ?? '?'}/${f.obs.dbp ?? '?'} (140/90 or more) - test for proteinuria`, 'ng133');
     }
