@@ -5,7 +5,7 @@ import * as PR from './prompts.js';
 
 const SOURCES = { ...PLAN_SOURCES, ...PR.PROMPT_SOURCES };
 
-const VERSION = '21.14';
+const VERSION = '21.15';
 const AUTO_DISCRIMINATOR_TEXT = 'Abnormal vital signs';
 const HISTORY_KEY = 'triage_history_v20';
 const CURRENT_KEY = 'triage_current';
@@ -287,7 +287,7 @@ class TriageApp {
         const ng232 = tools.ng232 ? C.ng232({ age: p.age, answers: s.assess.ng232, anticoagulated: s.assess.ng232Anticoag === null ? ng232DrugDetected : s.assess.ng232Anticoag }) : null;
         const rosier = tools.stroke ? C.rosier(s.assess.stroke.rosier, !!s.assess.stroke.rosierDone) : null;
         const fourAT = tools.fourAT ? C.fourAT(s.assess.fourAT) : null;
-        const analgesia = isPaeds ? C.paedsAnalgesia({ age: p.age, weight: p.weight, weightCapKg: d.scoring.paedsSafety.weightCapKg }) : null;
+        const analgesia = isPaeds ? C.paedsAnalgesia({ age: p.age }) : null;
         const gestation = p.pregnant && p.lmp ? C.gestationFromLmp(p.lmp) : null;
         const gcsTotal = [o.gcsE, o.gcsV, o.gcsM].every(C.has) ? Number(o.gcsE) + Number(o.gcsV) + Number(o.gcsM) : null;
         const ipcFlag = Object.values(s.assess.ipc).some(Boolean);
@@ -1503,7 +1503,7 @@ class TriageApp {
         if (doses) {
             if (a.blocked) doses.innerHTML = `<p class="tool-actions"><strong>${esc(a.blocked)}</strong></p>`;
             else if (!s.assess.paeds.recentDose) doses.innerHTML = '<p class="tool-actions">Answer the question above to see doses.</p>';
-            else doses.innerHTML = `<p class="tool-actions"><strong>Paracetamol ${a.paracetamol} mg</strong> (15 mg/kg) · <strong>${a.ibuprofen === null ? 'Ibuprofen: not suitable' : `Ibuprofen ${a.ibuprofen} mg`}</strong>${a.ibuprofenNote ? ` - ${esc(a.ibuprofenNote)}` : ''}</p>${s.assess.paeds.recentDose !== 'no' ? '<p class="tool-note"><strong>Check the time and dose already given - do not exceed the maximum daily dose.</strong></p>' : ''}`;
+            else doses.innerHTML = `<p class="tool-actions"><strong>${esc(a.paracetamol)}</strong> · ${esc(a.ibuprofen)}</p><p class="tool-note">The app does not work out the dose: calculate it from the measured weight and have it checked.${s.assess.paeds.recentDose !== 'no' ? ' <strong>Check the time and dose already given - do not exceed the maximum daily dose.</strong>' : ''}</p>`;
         }
         const r = this.$('ng143-result');
         if (r) {

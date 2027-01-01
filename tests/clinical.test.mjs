@@ -244,18 +244,13 @@ test('APLS weight estimate', () => {
     assert.equal(C.aplsWeight(14), null);
 });
 
-test('Paediatric analgesia guards', () => {
-    assert.match(C.paedsAnalgesia({ age: 2 / 12, weight: 5 }).blocked, /Under 3 months/);
-    assert.match(C.paedsAnalgesia({ age: 3, weight: null }).blocked, /weight/);
+test('Paediatric analgesia: per-kg guidance only, no dose worked out for the child', () => {
+    assert.match(C.paedsAnalgesia({ age: 2 / 12 }).blocked, /Under 3 months/);
     const d = C.paedsAnalgesia({ age: 4, weight: 16 });
-    assert.equal(d.paracetamol, 240);
-    assert.equal(d.ibuprofen, 100, '4 years but 16 kg: the lower (weight) band, 100 mg');
-    assert.equal(C.paedsAnalgesia({ age: 2, weight: 12 }).ibuprofen, 100, 'SmPC 1-3 years: 100 mg');
-    assert.equal(C.paedsAnalgesia({ age: 8 / 12, weight: 8 }).ibuprofen, 50);
-    assert.equal(C.paedsAnalgesia({ age: 5, weight: 18 }).ibuprofen, 150);
-    assert.equal(C.paedsAnalgesia({ age: 14, weight: 50 }).ibuprofen, 400);
-    assert.equal(C.paedsAnalgesia({ age: 5 / 12, weight: 4.5 }).ibuprofen, null);
-    assert.equal(C.paedsAnalgesia({ age: 15, weight: 80 }).paracetamol, 750);
+    assert.equal(d.paracetamol, 'Paracetamol 15 mg/kg (maximum 1 g per dose)');
+    assert.match(d.ibuprofen, /licensed age and weight band/);
+    assert.ok(!/\d+ mg(?!\/kg)/.test(JSON.stringify(d)), 'no total in mg');
+    assert.equal(C.paedsAnalgesia({ age: 16 }).applicable, false);
 });
 
 test('Gestation from LMP', () => {
@@ -505,12 +500,6 @@ test('NG253: mottled skin or non-blanching rash prompts a higher risk (1.6.3)', 
     const r = C.sepsisNG253({ age: 50, pregnant: false, infection: 'yes', news: { score: 2, complete: true, redParam: false }, concerns: ['Mottled, ashen or cyanotic skin'] });
     assert.match(r.judgement, /consider a higher risk/);
     assert.equal(r.risk, 'Low');
-});
-
-test('Ibuprofen frequency: 3 times at 3-6 months, 3-4 times at 6-12 months (SmPC 4.2)', () => {
-    assert.match(C.paedsAnalgesia({ age: 4 / 12, weight: 6.5 }).ibuprofenNote, /up to 3 times/);
-    assert.match(C.paedsAnalgesia({ age: 8 / 12, weight: 8.5 }).ibuprofenNote, /3-4 times/);
-    assert.match(C.paedsAnalgesia({ age: 3, weight: 14 }).ibuprofenNote, /up to 3 times/);
 });
 
 test('NG253: NEWS2 0 with a cause for clinical concern is low risk, not very low (low risk definition before 1.8.22)', () => {

@@ -34,7 +34,7 @@ async function fresh(width = 943, opts = {}) {
         try {
             if (!sessionStorage.getItem('__init')) {
                 localStorage.clear();
-                localStorage.setItem('seenVersion', '21.14');
+                localStorage.setItem('seenVersion', '21.15');
                 if (o.shared) localStorage.setItem('sharedComputer', 'on');
                 sessionStorage.setItem('initials', o.initials ?? 'JT');
                 sessionStorage.setItem('__init', '1');
@@ -168,9 +168,9 @@ await p.fill('#patient-weight', '5');
 await p.click('#yn-assess-paeds-recentDose button[data-value="no"]');
 check('2 months: no dose shown', (await p.textContent('#paeds-doses')).includes('Under 3 months'));
 await p.fill('#patient-age', '4'); await p.fill('#patient-weight', '4.5');
-check('4 months, 4.5 kg: ibuprofen not suitable', (await p.textContent('#paeds-doses')).includes('Ibuprofen: not suitable'));
+check('4 months: per-kg guidance, not under 5 kg', (await p.textContent('#paeds-doses')).includes('Not under 5 kg'));
 await p.fill('#patient-age', '4'); await seg(p, 'seg-age-unit', 'Years'); await p.fill('#patient-weight', '16');
-check('4 years 16 kg: paracetamol 240 mg', (await p.textContent('#paeds-doses')).includes('Paracetamol 240 mg'));
+check('4 years 16 kg: 15 mg/kg shown, no total', (await p.textContent('#paeds-doses')).includes('Paracetamol 15 mg/kg') && !(await p.textContent('#paeds-doses')).includes('240 mg'));
 allErrors.push(...p.errors); await p.context().close();
 
 // 10. NICE NG232 head injury.
