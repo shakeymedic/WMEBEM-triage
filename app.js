@@ -5,7 +5,7 @@ import * as PR from './prompts.js';
 
 const SOURCES = { ...PLAN_SOURCES, ...PR.PROMPT_SOURCES };
 
-const VERSION = '21.12';
+const VERSION = '21.13';
 const AUTO_DISCRIMINATOR_TEXT = 'Abnormal vital signs';
 const HISTORY_KEY = 'triage_history_v20';
 const CURRENT_KEY = 'triage_current';

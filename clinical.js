@@ -213,7 +213,8 @@ export function sepsisNG253({ age, pregnant, infection, news, concerns = [] }) {
         actions = 'Same venous bloods as high risk; a clinician FY2 or above reviews the patient and the venous lactate within 1 hour. Lactate over 2 mmol/L or acute kidney injury: treat as high risk (antibiotics within 1 hour). Otherwise antibiotics may be deferred for up to 3 hours after the first NEWS2 while the cause is clarified. NICE: re-check NEWS2 at least hourly.';
         reassessMins = 60;
     } else if (s >= 1 || concerns.length) {
-        // NG253 1.8.21: NEWS2 1 to 4, or NEWS2 0 with a cause for clinical concern (1.6.3), is low risk.
+        // NG253 low risk definition (the paragraph before 1.8.22 on the NICE page read
+        // 31 December 2026; this app previously cited it as 1.8.21): NEWS2 1 to 4, or NEWS2 0 with a cause for clinical concern (1.6.3), is low risk.
         risk = 'Low';
         actions = 'Review by a registered practitioner within 1 hour; blood tests if indicated. A clinician FY2 or above may defer antibiotics for up to 6 hours. Re-check NEWS2 at least every 4-6 hours (RCP).';
         reassessMins = 240;
@@ -227,7 +228,7 @@ export function sepsisNG253({ age, pregnant, infection, news, concerns = [] }) {
     if (news.redParam && s >= 3 && s <= 4) judgements.push('A single parameter scores 3: if that is caused by the infection, manage as medium or high risk.');
     if (news.redParam && s >= 5 && s <= 6) judgements.push('A single parameter scores 3: if that is caused by the infection, manage as high risk (antibiotics within 1 hour).');
     if (concerns.length && s >= 1 && s < 7) judgements.push(`${concerns.join(', ')}: consider a higher risk than the NEWS2 alone suggests (NICE NG253 1.6.3).`);
-    if (concerns.length && s === 0) judgements.push(`${concerns.join(', ')} with NEWS2 0: low risk rather than very low (NICE NG253 1.6.3, 1.8.21).`);
+    if (concerns.length && s === 0) judgements.push(`${concerns.join(', ')} with NEWS2 0: low risk rather than very low (NICE NG253 1.6.3 and its low risk definition, before 1.8.22).`);
     const judgement = judgements.join(' ');
     const incomplete = !news.complete;
     // A partial NEWS2 of 7+ is already high risk; anything lower can only be provisional.

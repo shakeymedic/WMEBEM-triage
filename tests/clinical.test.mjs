@@ -513,7 +513,7 @@ test('Ibuprofen frequency: 3 times at 3-6 months, 3-4 times at 6-12 months (SmPC
     assert.match(C.paedsAnalgesia({ age: 3, weight: 14 }).ibuprofenNote, /up to 3 times/);
 });
 
-test('NG253: NEWS2 0 with a cause for clinical concern is low risk, not very low (1.8.21)', () => {
+test('NG253: NEWS2 0 with a cause for clinical concern is low risk, not very low (low risk definition before 1.8.22)', () => {
     const news = { score: 0, complete: true, redParam: false };
     assert.equal(C.sepsisNG253({ age: 40, pregnant: false, infection: 'yes', news }).risk, 'Very low');
     const r = C.sepsisNG253({ age: 40, pregnant: false, infection: 'yes', news, concerns: ['Non-blanching rash'] });
