@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>EMEvidence Triage v21.16</title>
+    <title>EMEvidence Triage v21.17</title>
     <link rel="stylesheet" href="styles.css">
     <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#005EB8">
@@ -89,8 +89,11 @@
 
     <div id="modal-whatsnew" class="modal hidden" aria-hidden="true">
         <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="whatsnew-heading">
-            <h3 id="whatsnew-heading">What's new in v21.16</h3>
+            <h3 id="whatsnew-heading">What's new in v21.17</h3>
             <ul class="whatsnew-list">
+                <li><strong>v21.17 - bigger buttons, no box over the form (January 2027).</strong></li>
+                <li><strong>After an update</strong> a one-line note under the header says so, with a link to this list. This box no longer opens over the form by itself.</li>
+                <li><strong>On a touch screen</strong> (tablet or touch monitor) the buttons, choices and fold buttons are at least 48 px tall, so they are easier to hit with gloves. With a mouse the form looks as before, apart from slightly larger "+" fold buttons.</li>
                 <li><strong>v21.16 - less on screen, fewer taps (January 2027).</strong></li>
                 <li><strong>Boxes that are not always needed are folded away</strong> behind a small "+" button that names them: local ref, adult weight, social, Clinical Frailty Scale under 65, CRT / GCS / BM / ketones / pupils, and treatment already given. Each one opens by itself when it applies: when something is in it, for children (weight, extra obs, treatment given), at 65 and over (frailty), and for the extra obs when consciousness is not Alert, BM or GCS is in "Still to record", a BM or ketone check is suggested, or the complaint needs them (for example head injury, fits, diabetes, collapse, overdose, stroke). Anything folded is still in the note as before.</li>
                 <li><strong>Questions still to ask</strong> now show as one line with the count. Tap it to see them.</li>
@@ -185,7 +188,7 @@
             <span class="logo-text">EMEvidence</span>
             <div>
                 <h1>Triage Dashboard</h1>
-                <span class="version-tag">v21.16 · MTS · NEWS2 · Not clinically signed off</span>
+                <span class="version-tag">v21.17 · MTS · NEWS2 · Not clinically signed off</span>
             </div>
         </div>
         <div class="header-controls">
@@ -197,6 +200,11 @@
             <button type="button" id="btn-reset" class="btn-warning" title="New patient (Alt+N)">New patient</button>
         </div>
     </header>
+    <div id="update-note" class="update-note hidden" role="status">
+        <span>Updated to v21.17.</span>
+        <button type="button" id="update-note-open" class="link-btn">See what's new</button>
+        <button type="button" id="update-note-close" class="link-btn" aria-label="Hide this note">Hide</button>
+    </div>
 
     <div class="layout">
         <!-- ===== Left: triage workflow (sections number themselves in on-screen order) ===== -->
@@ -544,7 +552,7 @@
     </aside>
 
     <footer>
-        <p>v21.16 · Not clinically signed off · Follow local trust guidelines · <a href="#" id="link-whatsnew">What's new</a></p>
+        <p>v21.17 · Not clinically signed off · Follow local trust guidelines · <a href="#" id="link-whatsnew">What's new</a></p>
     </footer>
 
     <script type="module" src="app.js"></script>

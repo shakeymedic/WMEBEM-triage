@@ -5,7 +5,7 @@ import * as PR from './prompts.js';
 
 const SOURCES = { ...PLAN_SOURCES, ...PR.PROMPT_SOURCES };
 
-const VERSION = '21.16';
+const VERSION = '21.17';
 const AUTO_DISCRIMINATOR_TEXT = 'Abnormal vital signs';
 const HISTORY_KEY = 'triage_history_v20';
 const CURRENT_KEY = 'triage_current';
@@ -98,9 +98,15 @@ class TriageApp {
         if (resumed) this.toast('Patient restored after the page reloaded', 'info', { label: 'Start new patient', fn: () => this.newPatient() });
         window.addEventListener('pagehide', () => this.saveCurrent());
 
+        // v21.17: after an update, a one-line note under the header instead of a box over the form.
         if (store.get('seenVersion') !== VERSION) {
             store.set('seenVersion', VERSION);
-            this.openModal('modal-whatsnew');
+            const note = this.$('update-note');
+            if (note) {
+                note.classList.remove('hidden');
+                this.$('update-note-open').addEventListener('click', () => { note.classList.add('hidden'); this.openModal('modal-whatsnew'); });
+                this.$('update-note-close').addEventListener('click', () => note.classList.add('hidden'));
+            }
         }
         this.clock = setInterval(() => { this.renderDecision(); this.renderTimers(); this.renderClocks(); }, 15000);
     }
