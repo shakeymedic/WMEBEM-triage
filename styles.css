@@ -463,3 +463,16 @@ footer a { color: var(--primary); }
 .nursing-actions-list { margin: 0; padding-left: 18px; font-size: 0.85rem; }
 .nursing-actions-list li + li { margin-top: 4px; }
 .nursing-actions-list .protocol-source { display: block; }
+
+/* ---------- v21.16: folded boxes, quieter plan ---------- */
+.fold-hidden { display: none !important; }
+.fold-more { display: inline-flex; align-self: flex-start; margin-top: 8px; color: var(--primary); font-weight: 600; }
+.fold-more.hidden { display: none !important; }
+.plan-title { justify-content: space-between; }
+.plan-title > span { flex: 1; }
+#card-plan.sources-hidden .protocol-source,
+#card-plan.sources-hidden .plan-intro,
+#card-plan.sources-hidden .cannula-notes { display: none; }
+.ask-toggle { width: 100%; margin: 0; padding: 0; background: none; border: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.ask-panel.ask-folded .ask-toggle { margin-bottom: 0; }
+.screen-rest { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
