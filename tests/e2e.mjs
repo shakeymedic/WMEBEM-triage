@@ -29,12 +29,12 @@ const results = [];
 const check = (name, cond, detail = '') => results.push({ name, ok: !!cond, detail });
 
 async function fresh(width = 943, opts = {}) {
-    const ctx = await browser.newContext({ viewport: { width, height: 1000 }, permissions: ['clipboard-read', 'clipboard-write'] });
+    const ctx = await browser.newContext({ viewport: { width, height: 1000 }, permissions: ['clipboard-read', 'clipboard-write'], ...(opts.touch ? { hasTouch: true, isMobile: true } : {}) });
     await ctx.addInitScript((o) => {
         try {
             if (!sessionStorage.getItem('__init')) {
                 localStorage.clear();
-                localStorage.setItem('seenVersion', '21.16');
+                if (!o.newVersion) localStorage.setItem('seenVersion', '21.17');
                 if (o.shared) localStorage.setItem('sharedComputer', 'on');
                 // Older scenarios fill every box, so they run with nothing folded; the v21.16 fold tests pass { folds: true }.
                 if (!o.folds) localStorage.setItem('showAll', 'on');
@@ -838,7 +838,7 @@ await p.click('#btn-settings'); await p.uncheck('#set-show-all'); await p.click(
 // New patient folds again.
 await p.click('#btn-reset');
 check('v21.16 folds: new patient starts folded again', !(await vis('#patient-ref')) && !(await vis('#obs-bm')));
-check('v21.16 version shown in header and footer', (await p.textContent('.version-tag')).startsWith('v21.16') && (await p.textContent('footer')).includes('v21.16'));
+check('v21.17 version shown in header and footer', (await p.textContent('.version-tag')).startsWith('v21.17') && (await p.textContent('footer')).includes('v21.17'));
 allErrors.push(...p.errors); await p.context().close();
 
 // v21.16 fast triage still works alongside folds.
@@ -856,6 +856,31 @@ const foldedH = await p.evaluate(() => document.documentElement.scrollHeight);
 await p.click('#btn-settings'); await p.check('#set-show-all'); await p.click('#modal-settings [data-close-modal]');
 const fullH = await p.evaluate(() => document.documentElement.scrollHeight);
 check('v21.16 phone: folded page is shorter than everything shown', foldedH < fullH - 400, `${foldedH} vs ${fullH}`);
+allErrors.push(...p.errors); await p.context().close();
+
+// v21.17: after an update, a one-line note instead of the What's new box over the form.
+p = await fresh(943, { newVersion: true });
+check('v21.17 update: What\'s new box does not open by itself', !(await p.isVisible('#modal-whatsnew .modal-box')));
+check('v21.17 update: one-line note shown', await p.isVisible('#update-note'));
+await p.click('#update-note-open');
+check('v21.17 update: the note opens What\'s new', await p.isVisible('#modal-whatsnew .modal-box') && !(await p.isVisible('#update-note')));
+allErrors.push(...p.errors); await p.context().close();
+p = await fresh(943);
+check('v21.17 update: no note once seen', !(await p.isVisible('#update-note')));
+allErrors.push(...p.errors); await p.context().close();
+
+// v21.17: on a touch screen every visible control in the form and header is at least 44 px tall (48 px set; a few are inside a 48 px box).
+p = await fresh(412, { touch: true });
+await p.fill('#patient-age', '54'); await seg(p, 'seg-sex', 'Male'); await pick(p, 'Chest Pain');
+const small = await p.evaluate(() => [...document.querySelectorAll('header button, header input, main button, main input:not([type=checkbox]):not([type=radio]), main select')]
+    .filter(el => el.offsetParent && !el.closest('.hidden, .modal') && !el.matches('.info-btn'))
+    .filter(el => el.getBoundingClientRect().height < 44)
+    .map(el => el.id || el.textContent.trim().slice(0, 20) || el.className));
+check('v21.17 touch: no visible control under 44 px', small.length === 0, `${small.length}: ${small.slice(0, 12).join(' | ')}`);
+const hdr = await p.evaluate(() => Math.round(document.getElementById('btn-settings').getBoundingClientRect().height));
+check('v21.17 touch: header buttons 48 px', hdr >= 48, String(hdr));
+// The small "i" reference buttons keep their look but get a 44 px invisible touch area.
+check('v21.17 touch: "i" buttons have a 44 px touch area', await p.evaluate(() => { const b = document.querySelector('.info-btn'); return !b || parseFloat(getComputedStyle(b, '::before').width) >= 44; }));
 allErrors.push(...p.errors); await p.context().close();
 
 // Security policy: the start-up script still runs from its file, and the service worker registers under the policy.
